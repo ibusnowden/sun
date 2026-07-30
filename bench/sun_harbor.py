@@ -47,9 +47,12 @@ from harbor.utils.trajectory_utils import format_trajectory_json
 _REMOTE_BINARY = "/installed-agent/sun"
 _DEFAULT_BINARY = Path(__file__).resolve().parent.parent / "dist" / "sun"
 
-# Terminal-Bench images use `WORKDIR /app`; Sun needs it named explicitly
-# because `--plain` does not inherit a shell's cwd from Harbor.
-_DEFAULT_WORKSPACE = "/app"
+# Most Terminal-Bench images use `WORKDIR /app`, but not all: a handful use
+# /workspace, /root, or /build, and on those `/app` does not exist at all.
+# Hardcoding it made the environment's exec fail outright with a 500 and
+# FileNotFoundError, losing the task before Sun ever started. The working
+# directory is asked for instead, and this is only the fallback.
+_FALLBACK_WORKSPACE = "/app"
 
 _OUTPUT_FILENAME = "sun.txt"
 
@@ -78,7 +81,7 @@ class Sun(BaseInstalledAgent):
         binary_path: str | None = None,
         base_url: str = "http://127.0.0.1:4000/v1",
         api_key: str = "local",
-        workspace: str = _DEFAULT_WORKSPACE,
+        workspace: str | None = None,
         max_tool_calls: int = 200,
         exec_timeout_sec: int = 86_400,
         **kwargs,
@@ -87,6 +90,8 @@ class Sun(BaseInstalledAgent):
         self._binary_path = Path(binary_path) if binary_path else _DEFAULT_BINARY
         self._base_url = base_url
         self._api_key = api_key
+        # None means "ask the container where it starts"; an explicit value
+        # overrides that for a task that wants Sun somewhere else.
         self._workspace = workspace
         # Sun's own default is 50, which several Terminal-Bench tasks exhaust
         # before they can finish. Raised so the ceiling measures the agent
@@ -102,6 +107,7 @@ class Sun(BaseInstalledAgent):
         # Harbor's own per-task `asyncio.wait_for`, which is the limit the
         # benchmark actually specifies.
         self._exec_timeout_sec = int(exec_timeout_sec)
+        self._resolved_workspace: str = workspace or _FALLBACK_WORKSPACE
         self._instruction: str | None = None
 
     @staticmethod
@@ -151,19 +157,42 @@ class Sun(BaseInstalledAgent):
         context: AgentContext,
     ) -> None:
         self._instruction = instruction
+        workspace = await self._resolve_workspace(environment)
         await self.exec_as_root(
             environment,
             command=(
                 f"mkdir -p /logs/agent && {shlex.quote(_REMOTE_BINARY)} --plain "
-                f"--repo {shlex.quote(self._workspace)} "
+                f"--repo {shlex.quote(workspace)} "
                 f"--max-tool-calls {self._max_tool_calls} "
                 f"-- {shlex.quote(instruction)} "
                 f"2>&1 </dev/null | stdbuf -oL tee /logs/agent/{_OUTPUT_FILENAME}"
             ),
             env=self._run_env(),
-            cwd=self._workspace,
+            cwd=workspace,
             timeout_sec=self._exec_timeout_sec,
         )
+
+    async def _resolve_workspace(self, environment: BaseEnvironment) -> str:
+        """Where the task image starts, asked rather than assumed.
+
+        Passing a `cwd` the image does not have makes the environment's exec
+        fail with a 500 before the agent runs at all, so the guess has to come
+        from the container. `pwd` runs without a `cwd` override and reports the
+        working directory Harbor configured for this task.
+        """
+        if self._workspace:
+            self._resolved_workspace = self._workspace
+            return self._workspace
+        resolved = _FALLBACK_WORKSPACE
+        try:
+            result = await self.exec_as_root(environment, command="pwd")
+            lines = (result.stdout or "").strip().splitlines()
+            if lines and lines[-1].startswith("/"):
+                resolved = lines[-1]
+        except Exception:
+            self.logger.warning("Could not resolve the workspace; using the fallback")
+        self._resolved_workspace = resolved
+        return resolved
 
     def _read_output(self) -> list[str]:
         path = self.logs_dir / _OUTPUT_FILENAME
@@ -296,7 +325,7 @@ class Sun(BaseInstalledAgent):
                     "base_url": self._base_url,
                     "max_tool_calls": self._max_tool_calls,
                     "exec_timeout_sec": self._exec_timeout_sec,
-                    "workspace": self._workspace,
+                    "workspace": self._resolved_workspace,
                     "unattended": True,
                     "sun_version": self.version(),
                 },
