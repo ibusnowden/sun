@@ -79,7 +79,15 @@ export class Agent {
         const decision = await this.provider.next({
           task,
           observation,
-          recentEvents: this.#events.slice(-40),
+          // The whole history. A fixed count could not know whether forty
+          // events was a fraction of the window or several times it, and on a
+          // long task of small steps it discarded the run's early findings
+          // while the context sat mostly empty. The provider does the
+          // trimming, against the budget it alone knows.
+          // A copy: the live array keeps growing after this call, and a
+          // provider that holds onto what it was given must not see events
+          // that had not happened yet.
+          recentEvents: this.#events.slice(),
           toolCalls: this.#toolCalls,
         });
         if (this.signal?.aborted) {

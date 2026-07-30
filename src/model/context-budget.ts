@@ -1,19 +1,59 @@
 const CHARS_PER_TOKEN = 3;
 const SAFETY_TOKENS = 8_192;
 
-export function serializeForModel(
-  input: unknown,
-  options: {
-    instructions: string;
-    contextTokens: number;
-    maxOutputTokens: number;
-  },
-): string {
-  const availableTokens =
+export interface Budget {
+  instructions: string;
+  contextTokens: number;
+  maxOutputTokens: number;
+}
+
+function availableTokensFor(options: Budget): number {
+  return (
     options.contextTokens -
     options.maxOutputTokens -
     estimateTokens(options.instructions) -
-    SAFETY_TOKENS;
+    SAFETY_TOKENS
+  );
+}
+
+/** The same budget `serializeForModel` enforces, in characters. */
+export function inputBudgetCharacters(options: Budget): number {
+  return Math.max(0, availableTokensFor(options)) * CHARS_PER_TOKEN;
+}
+
+/**
+ * The longest run of trailing events that fits `budgetCharacters`.
+ *
+ * History has to be dropped somewhere, and dropping whole old events is the
+ * cheapest thing to lose: the alternative is letting `compactValue` shrink
+ * every string, which shortens the most recent command output — the thing the
+ * next decision actually turns on — in order to keep a fragment of the oldest.
+ *
+ * The last event is always kept even when it alone exceeds the budget;
+ * `serializeForModel` compacts what remains.
+ */
+export function fitRecentEvents<T>(
+  events: readonly T[],
+  budgetCharacters: number,
+): T[] {
+  const kept: T[] = [];
+  let used = 0;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index] as T;
+    // The +1 covers the comma this element adds to the serialized array.
+    const size = JSON.stringify(event ?? null).length + 1;
+    if (kept.length > 0 && used + size > budgetCharacters) break;
+    kept.push(event);
+    used += size;
+  }
+  return kept.reverse();
+}
+
+export function serializeForModel(
+  input: unknown,
+  options: Budget,
+): string {
+  const availableTokens = availableTokensFor(options);
   if (availableTokens < 1_024) {
     throw new Error(
       `Model context budget is too small: ${options.contextTokens} context tokens with ${options.maxOutputTokens} reserved for output`,

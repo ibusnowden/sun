@@ -7,7 +7,11 @@ import type {
   ModelUsage,
   ProviderObserver,
 } from "../core/types.ts";
-import { serializeForModel } from "./context-budget.ts";
+import {
+  fitRecentEvents,
+  inputBudgetCharacters,
+  serializeForModel,
+} from "./context-budget.ts";
 import { instructions } from "./instructions.ts";
 import { decisionEnvelopeSchema } from "./schemas.ts";
 
@@ -66,6 +70,22 @@ export class OpenAICompatibleProvider implements ModelProvider {
   }
 
   async next(context: AgentContext): Promise<AgentDecision> {
+    const budget = {
+      instructions: this.#instructions,
+      contextTokens: this.contextTokens,
+      maxOutputTokens: this.maxTokens,
+    };
+    const framed = {
+      ...context,
+      observation: {
+        ...context.observation,
+        files: context.observation.files.slice(0, 500),
+      },
+    };
+    // How much room the events actually have, once the task and the repository
+    // observation have taken theirs. The agent hands over its whole history and
+    // the window is decided here, where the model's real limits are known.
+    const overhead = JSON.stringify({ ...framed, recentEvents: [] }).length;
     const body = {
       model: this.model,
       messages: [
@@ -74,17 +94,13 @@ export class OpenAICompatibleProvider implements ModelProvider {
           role: "user" as const,
           content: serializeForModel(
             {
-              ...context,
-              observation: {
-                ...context.observation,
-                files: context.observation.files.slice(0, 500),
-              },
+              ...framed,
+              recentEvents: fitRecentEvents(
+                context.recentEvents,
+                inputBudgetCharacters(budget) - overhead,
+              ),
             },
-            {
-              instructions: this.#instructions,
-              contextTokens: this.contextTokens,
-              maxOutputTokens: this.maxTokens,
-            },
+            budget,
           ),
         },
       ],

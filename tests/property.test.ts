@@ -79,7 +79,7 @@ describe("Agent invariants", () => {
     });
   });
 
-  test("bounds provider history and appends steering in FIFO order", async () => {
+  test("hands the provider the whole history and appends steering in FIFO order", async () => {
     const { path, cleanup } = await temporaryDirectory();
     cleanups.push(cleanup);
     git(path, "init", "-b", "main");
@@ -103,13 +103,17 @@ describe("Agent invariants", () => {
     await agent.run("new task");
 
     const recent = provider.contexts[0]?.recentEvents ?? [];
-    expect(recent).toHaveLength(40);
+    // The agent hands over the whole history — 50 prior events, the new task,
+    // and the two steering messages. Trimming belongs to the provider, which
+    // is the only place the model's context budget is known; a count chosen
+    // here could not tell a full window from a nearly empty one.
+    expect(recent).toHaveLength(53);
     expect(recent.slice(-3)).toEqual([
       { type: "user", content: "new task" },
       { type: "steering", content: "first" },
       { type: "steering", content: "second" },
     ]);
-    expect(recent[0]).toEqual({ type: "assistant", content: "old-13" });
+    expect(recent[0]).toEqual({ type: "assistant", content: "old-0" });
     expect(history.at(-1)).toEqual({ type: "assistant", content: "done" });
   });
 });
