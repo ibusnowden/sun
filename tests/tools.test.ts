@@ -61,6 +61,44 @@ describe("ToolRegistry", () => {
     expect(badInput.ok).toBe(false);
   });
 
+  test("refuses binary files instead of reporting a successful read of noise", async () => {
+    const { root, registry } = await setup();
+    // A PNG header followed by bytes that are not valid UTF-8. Decoded as
+    // text this yields replacement characters that split into plausible
+    // "lines" — the old behaviour returned ok with that as the content.
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from(Array.from({ length: 400 }, (_, index) => index % 256)),
+    ]);
+    await writeFile(join(root, "board.png"), png);
+
+    const read = await registry.execute(call("read", { path: "board.png" }));
+
+    expect(read.ok).toBeFalse();
+    expect(read.summary).toContain("PNG image");
+    // The way out has to be in the message, or the model just tries again.
+    expect(read.output).toContain("bash");
+
+    // An ELF binary has no NUL in its first bytes but is still not text.
+    await writeFile(
+      join(root, "prog"),
+      Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01, 0x01]),
+    );
+    const elf = await registry.execute(call("read", { path: "prog" }));
+    expect(elf.ok).toBeFalse();
+    expect(elf.summary).toContain("ELF binary");
+  });
+
+  test("still reads text that merely contains unusual bytes", async () => {
+    const { root, registry } = await setup();
+    await writeFile(join(root, "notes.md"), "# héllo — naïve ✓\nsecond line\n");
+
+    const read = await registry.execute(call("read", { path: "notes.md" }));
+
+    expect(read.ok).toBeTrue();
+    expect(read.output).toContain("héllo — naïve ✓");
+  });
+
   test("reads, exact-edits, writes, and runs bash", async () => {
     const { root, registry } = await setup();
     await writeFile(join(root, "app.txt"), "hello world\n");

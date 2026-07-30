@@ -13,6 +13,7 @@ import { estimateTokens } from "../model/context-budget.ts";
 import { PLAN_BLOCKED_TOOLS, planRefusal } from "../agent/plan.ts";
 import { runProcess } from "../core/process.ts";
 import { PathGuard } from "./path-guard.ts";
+import { describeBinary, describeSize } from "./binary.ts";
 import { fetchUrl } from "./fetch.ts";
 import {
   executePublish,
@@ -178,7 +179,21 @@ export class ToolRegistry {
 
   async #read(input: z.infer<typeof schemas.read>): Promise<ToolResult> {
     const path = await this.#guard.resolve(input.path);
-    const content = await readFile(path, "utf8");
+    const buffer = await readFile(path);
+    const binary = describeBinary(buffer);
+    if (binary) {
+      // Named, sized, and pointed somewhere useful — a turn spent here beats
+      // a turn spent reasoning over decoded noise.
+      return {
+        ok: false,
+        summary: `${input.path} is ${binary} (${describeSize(buffer.byteLength)}), not text`,
+        output:
+          `read decodes files as UTF-8, so it cannot show you ${input.path}.\n` +
+          "Use bash to inspect it instead — file, xxd, strings, or a library " +
+          "that understands the format.",
+      };
+    }
+    const content = buffer.toString("utf8");
     const lines = content.split("\n");
     const start = (input.startLine ?? 1) - 1;
     const end = input.endLine ?? lines.length;
