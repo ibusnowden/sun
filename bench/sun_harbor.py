@@ -20,14 +20,26 @@ Usage:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
 import shlex
+import time
 from pathlib import Path
 from typing import Any, override
 
-from harbor.agents.installed.base import BaseInstalledAgent, with_prompt_template
+import httpx
+
+from harbor.agents.installed.base import (
+    ApiConnectionClosedError,
+    ApiInternalServerError,
+    ApiOverloadedError,
+    ApiRateLimitError,
+    BaseInstalledAgent,
+    ErrorPattern,
+    with_prompt_template,
+)
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 from harbor.models.trajectories import (
@@ -75,6 +87,31 @@ class Sun(BaseInstalledAgent):
     SUPPORTS_ATIF: bool = True
     SUPPORTS_RESUME: bool = False
 
+    # Classified so a run interrupted by the model server can be retried
+    # instead of scored. GLM-5.2 is served by a SLURM job that resubmits
+    # itself at its wall clock, and a reload mid-run makes LiteLLM answer 503
+    # "Loading model"; Sun reports that as BLOCKED and exits ~20s in, which
+    # otherwise lands in the results as a task the agent failed.
+    #
+    # Every pattern is anchored to Sun's own final verdict line. The classifier
+    # searches the whole agent output, which includes the task transcript, so
+    # an unanchored /rate.?limit/ would fire on any task whose work happens to
+    # mention one.
+    ERROR_PATTERNS = [
+        ErrorPattern(r"\nBLOCKED: [^\n]*ServiceUnavailableError", ApiOverloadedError),
+        ErrorPattern(r"\nBLOCKED: [^\n]*Loading model", ApiOverloadedError),
+        ErrorPattern(r"\nBLOCKED: [^\n]*Overloaded", ApiOverloadedError),
+        ErrorPattern(
+            r"\nBLOCKED: [^\n]*InternalServerError", ApiInternalServerError
+        ),
+        ErrorPattern(r"\nBLOCKED: [^\n]*RateLimitError", ApiRateLimitError),
+        ErrorPattern(
+            r"\nBLOCKED: [^\n]*(?:Connection error|fetch failed|ECONNREFUSED"
+            r"|socket hang up|ECONNRESET)",
+            ApiConnectionClosedError,
+        ),
+    ]
+
     def __init__(
         self,
         *args,
@@ -84,6 +121,7 @@ class Sun(BaseInstalledAgent):
         workspace: str | None = None,
         max_tool_calls: int = 200,
         exec_timeout_sec: int = 86_400,
+        model_wait_sec: int = 1_800,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -107,6 +145,9 @@ class Sun(BaseInstalledAgent):
         # Harbor's own per-task `asyncio.wait_for`, which is the limit the
         # benchmark actually specifies.
         self._exec_timeout_sec = int(exec_timeout_sec)
+        # A 754B model reloading off disk takes minutes; 30 is generous enough
+        # to ride out a SLURM resubmit without stalling a run forever.
+        self._model_wait_sec = int(model_wait_sec)
         self._resolved_workspace: str = workspace or _FALLBACK_WORKSPACE
         self._instruction: str | None = None
 
@@ -129,6 +170,47 @@ class Sun(BaseInstalledAgent):
             )
         await environment.upload_file(self._binary_path, _REMOTE_BINARY)
         await self.exec_as_root(environment, command=f"chmod 755 {_REMOTE_BINARY}")
+        await self._await_model()
+
+    async def _await_model(self) -> None:
+        """Block until the model endpoint serves, or give up and let the run try.
+
+        Deliberately part of install rather than run: setup has its own timeout
+        budget, so waiting out a model reload here costs the task none of the
+        time it is scored on. Waiting inside run() would spend the agent's own
+        clock and turn an infrastructure stall into a low score.
+        """
+        if self._model_wait_sec <= 0:
+            return
+        deadline = time.monotonic() + self._model_wait_sec
+        delay = 5.0
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                async with httpx.AsyncClient(timeout=15) as client:
+                    response = await client.get(
+                        f"{self._base_url.rstrip('/')}/models",
+                        headers={"Authorization": f"Bearer {self._api_key}"},
+                    )
+                if response.status_code == 200:
+                    if attempt > 1:
+                        self.logger.info(f"Model ready after {attempt} checks")
+                    return
+                detail = f"HTTP {response.status_code}"
+            except Exception as exc:
+                detail = type(exc).__name__
+
+            if time.monotonic() + delay >= deadline:
+                # Not fatal: let the trial run and fail honestly, where the
+                # error patterns above can classify it as retryable.
+                self.logger.warning(
+                    f"Model endpoint still unavailable ({detail}); starting anyway"
+                )
+                return
+            self.logger.info(f"Model endpoint not ready ({detail}); waiting {delay:.0f}s")
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, 30.0)
 
     def _run_env(self) -> dict[str, str]:
         env = {

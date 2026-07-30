@@ -29,6 +29,21 @@ MAX_TOOL_CALLS=200      # Sun's own default is 50, which several tasks exhaust
 N_CONCURRENT=1
 N_ATTEMPTS=1
 TIMEOUT_MULTIPLIER=1.0
+
+# Retries cover the model server going away, not the agent doing badly. GLM-5.2
+# runs under a SLURM job that resubmits itself at its wall clock; a reload
+# mid-run makes LiteLLM answer 503 and Sun exits within a minute, which would
+# otherwise be recorded as a failed task. The adapter classifies only its own
+# BLOCKED verdict lines, so a task that merely mentions a rate limit is not
+# retried. Named individually: Harbor matches exception names by string, so
+# listing a base class would match nothing.
+MAX_RETRIES=2
+RETRY_ON=(
+  ApiOverloadedError
+  ApiInternalServerError
+  ApiRateLimitError
+  ApiConnectionClosedError
+)
 # ---------------------------------------------------------------------------
 
 # No braces in this message: they would close the ${...} expansion early.
@@ -55,6 +70,8 @@ mkdir -p "$JOBS_DIR/$job_name"
   echo "n_concurrent   $N_CONCURRENT"
   echo "n_attempts     $N_ATTEMPTS"
   echo "timeout_mult   $TIMEOUT_MULTIPLIER"
+  echo "max_retries    $MAX_RETRIES on ${RETRY_ON[*]}"
+  echo "glm_slurm_job  $(squeue -u "$USER" -h -o '%i %j %M' 2>/dev/null | grep -i glm || echo unknown)"
   echo "started_at     $(date -Is)"
 } > "$JOBS_DIR/$job_name/baseline-metadata.txt"
 
@@ -66,8 +83,12 @@ common=(
   -n "$N_CONCURRENT"
   -k "$N_ATTEMPTS"
   --timeout-multiplier "$TIMEOUT_MULTIPLIER"
+  -r "$MAX_RETRIES"
   -y
 )
+for exception in "${RETRY_ON[@]}"; do
+  common+=(--retry-include "$exception")
+done
 
 agent=(
   -a bench.sun_harbor:Sun
