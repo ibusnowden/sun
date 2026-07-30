@@ -1,0 +1,35 @@
+# Sun / Terminal-Bench 2 diagnostic subset (Stage B)
+#
+# Twelve of the 89 tasks, held FIXED across hill-climbing runs so scores stay
+# comparable. Chosen for category spread and the shortest agent timeouts
+# available (<=15m each).
+#
+# Budget: 5.8h worst case serial (3.0h agent + 2.9h verifier), which is what
+# you get if Sun times out on all twelve and every verifier also runs to its
+# cap. Expect well under that — verifiers usually finish in seconds, and tasks
+# Sun solves end early. Serial because GLM-5.2 is served with N_PARALLEL=1;
+# see run-baseline.sh.
+#
+# This subset is deliberately NOT distribution-matched to the full benchmark:
+# it carries all 4 easy tasks (the full set has 4/89 easy, 55 medium, 30 hard).
+# A set the agent fails uniformly gives no gradient to climb. Expect the subset
+# score to run HIGHER than the full-89 score — compare subset to subset, and
+# quote only the full run as "the baseline".
+
+# easy (4/4 in the benchmark)
+cobol-modernization
+fix-git
+overfull-hbox
+prove-plus-comm
+
+# medium (6) — one per category, all 15m
+chess-best-move
+extract-elf
+largest-eigenval
+nginx-request-logging
+openssl-selfsigned-cert
+regex-log
+
+# hard (2) — shortest-timeout hard tasks
+model-extraction-relu-logits
+sparql-university

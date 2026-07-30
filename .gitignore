@@ -18,3 +18,9 @@ dist/
 .agent/memory/projects/
 .agent/memory/procedures/
 *.bun-build
+
+# Benchmark results are outputs, not source: large, machine-written, and live
+# while a job runs. The harness that produces them is tracked; a run worth
+# keeping gets committed deliberately, not swept up by `git add bench/`.
+bench/jobs/
+__pycache__/
