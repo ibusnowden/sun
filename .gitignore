@@ -11,6 +11,7 @@ dist/
 .agent/state.db-shm
 .agent/state.db-wal
 .agent/usage.json
+.agent/goal.json
 .agent/sessions/
 .agent/memory/pending-lessons.jsonl
 .agent/memory/profile.yaml
