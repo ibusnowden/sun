@@ -1,5 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { isAbsolute, resolve, sep } from "node:path";
+import { unattended } from "./containment.ts";
 
 export interface ProcessResult {
   exitCode: number;
@@ -64,6 +65,15 @@ export async function runProcess(
   },
 ): Promise<ProcessResult> {
   const cwd = await realpath(options.cwd);
+  if (unattended()) {
+    // No bubblewrap wrapper, so the child needs the real working directory.
+    return await spawnBounded(command, {
+      cwd,
+      env: childEnvironment(options.env),
+      timeoutMs: options.timeoutMs,
+      maxOutputBytes: options.maxOutputBytes,
+    });
+  }
   return await spawnBounded(sandboxCommand(command, cwd), {
     // Bubblewrap performs the --chdir itself.
     cwd: "/",

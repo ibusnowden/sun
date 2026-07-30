@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline/promises";
+import { unattended } from "../core/containment.ts";
 import type {
   ApprovalHandler,
   ApprovalRequest,
@@ -60,6 +61,11 @@ export class PlainUI implements ApprovalHandler {
   readonly observer: ProviderObserver = {};
 
   async confirm(request: ApprovalRequest): Promise<boolean> {
+    // Unattended, there is nobody to ask, and a denial is indistinguishable
+    // from a refusal to work. `alwaysAsk` still wins: those actions leave the
+    // machine, which no environment makes safe. Same rule the interactive UI
+    // applies to its own auto mode.
+    if (unattended() && !request.alwaysAsk) return true;
     if (!process.stdin.isTTY || !process.stdout.isTTY) return false;
     console.log(
       sanitizeTerminalText(`${request.action}\n${request.reason}`),
