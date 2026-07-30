@@ -45,6 +45,32 @@ describe("installed CLI acceptance", () => {
     expect(help.stdout).toContain("read  edit  write  bash");
   });
 
+  test("a task after -- is text, not flags", async () => {
+    const temporary = await temporaryDirectory("sun-acceptance-ddash-");
+    cleanups.push(temporary.cleanup);
+
+    // A harness passing task text it did not write cannot guarantee the text
+    // will not start with a dash. After `--` it must be taken verbatim, so the
+    // run should reach the (unreachable) model endpoint rather than fail
+    // parsing. Without `--` the same text is still rejected.
+    const passed = await invokeCli(
+      "--plain",
+      "--repo",
+      temporary.path,
+      "--",
+      "--fix the flag parser",
+    );
+    expect(passed.stderr).not.toContain("Unknown option");
+
+    const rejected = await invokeCli(
+      "--plain",
+      "--repo",
+      temporary.path,
+      "--fix the flag parser",
+    );
+    expect(rejected.stderr).toContain("Unknown option");
+  });
+
   test("sun init is offline, idempotent, and preserves an existing config", async () => {
     const temporary = await temporaryDirectory("sun-acceptance-init-");
     cleanups.push(temporary.cleanup);

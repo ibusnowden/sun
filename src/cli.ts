@@ -556,6 +556,13 @@ function parseOptions(args: string[]): Options {
         requiredValue(args, ++index, value),
         value,
       );
+    } else if (value === "--") {
+      // Everything after `--` is the task, even if it looks like a flag. A
+      // caller passing a task it did not write — a benchmark harness, a
+      // script — cannot otherwise guarantee the text will not start with a
+      // dash and be rejected as an unknown option.
+      options.positionals.push(...args.slice(index + 1).filter(Boolean));
+      break;
     } else if (value.startsWith("-")) {
       throw new Error(`Unknown option: ${value}`);
     } else {
