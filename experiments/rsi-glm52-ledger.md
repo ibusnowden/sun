@@ -448,4 +448,15 @@ one pass. The full per-task classification is recorded under Experiment 0.
 
   The provider fixture inspected the actual outgoing request and found all
   three descriptions on the corresponding `anyOf` variants.
-- Evaluation: pending
+- Evaluation source commit:
+  `31d51d86b4f30d3863e703e1a02cc2e8cce48af5` (dirty-file count 0)
+- Binary SHA-256:
+  `487b0e2215aea96c960d1c4bffb58477743835b40c1230e76b93182b9b0ad053`
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi3
+  ```
+
+- Started: 2026-07-31 04:53:06 CDT; sole Harbor/model evaluation process
+- Score / task flips / exceptions / decision: pending
