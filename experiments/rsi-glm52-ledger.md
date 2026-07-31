@@ -234,6 +234,10 @@ one pass. The full per-task classification is recorded under Experiment 0.
   used no tools and completed with “I need to inspect the files first before
   making any changes. Let me read all three files and try compiling.” This
   directly violated the new prompt contract, so the prompt-only mechanism did
-  not repair that baseline failure.
+  not repair that baseline failure. `openssl-selfsigned-cert` remained 0 via
+  the same missing-script/length-limit path. `extract-elf` remained 0, but
+  changed from a one-tool premature completion to four useful inspection
+  tools followed by two capped attempts; behavior improved without a verifier
+  flip. The `fix-git` control remained 1.
 - Score / task flips / exceptions: pending
 - Decision: pending
