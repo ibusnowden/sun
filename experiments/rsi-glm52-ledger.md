@@ -549,6 +549,12 @@ alter the task, model request, verifier, or any resource control.
   exception. This is durable trace evidence for both the process-self-kill and
   repeated-action hypotheses; it also shows that separating script creation
   from execution is a viable no-resource recovery mechanism.
+  A host-side synthetic probe then isolated command transport using a unique
+  runtime-generated marker: the current `bash -lc <script>` argv transport
+  exited 143 with no output, while feeding the identical script to
+  `bash -l -s` over stdin exited 0 and printed `survived`. This reproduces the
+  mechanism without a benchmark task or solution and identifies a minimal,
+  general candidate for later testing; no production code has changed yet.
 - First full-baseline pass at 14/89 (2026-07-31 07:38 CDT):
   `log-summary-date-ranges` passed after reading one sample, writing
   `summary.csv`, and verifying its 15 rows and date windows. Aggregate became
