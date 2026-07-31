@@ -246,6 +246,8 @@ one pass. The full per-task classification is recorded under Experiment 0.
   double-cap/length-limit paths. `nginx-request-logging` remained 0 after six
   useful tools; instead of its v6 future-action `complete`, it chose `blocked`
   while saying it needed to continue. The completion-only rule displaced this
-  premature exit without eliminating it.
+  premature exit without eliminating it. `cobol-modernization` remained 0
+  through the same unsupported `COMPLETE: ...` path and did not create
+  `program.py`.
 - Score / task flips / exceptions: pending
 - Decision: pending
