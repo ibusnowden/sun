@@ -588,6 +588,15 @@ alter the task, model request, verifier, or any resource control.
   `NonZeroAgentExitCodeError`, 1 `AgentTimeoutError`, 1 environment
   `RuntimeError`, and zero retry. This directly supports Hypothesis 4's
   context-growth/repeated-discovery mechanism and is not an API/provider fault.
+- Task 54, `torch-tensor-parallelism`, had two distinct failures. Sun's first
+  decision exhausted the output cap after 323.7s without a tool call or file,
+  so the primary result is reward 0 / `NonZeroAgentExitCodeError`. The
+  unchanged distributed verifier then remained blocked until its HTTP request
+  timed out at 600s (inside Harbor's 900s verifier envelope), leaving
+  `verifier_result` null. Harbor's aggregate retains only the earlier agent
+  exception. Keep the zero and do not rerun it; classify the generation as an
+  agent failure and the additional delay/null verifier result as verifier-side
+  infrastructure behavior.
 
 ### Retained incumbent full run
 
