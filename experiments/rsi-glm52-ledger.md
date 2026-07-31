@@ -288,3 +288,22 @@ one pass. The full per-task classification is recorded under Experiment 0.
 - Next hypothesis after confirmation: replace the identical retry after a
   structured length failure with an explicitly concise recovery request,
   holding the existing two-attempt budget and all benchmark controls fixed.
+
+### Experiment 1 confirmation 1
+
+- Purpose: test whether the 2/12 result and proof-recovery flip reproduce,
+  rather than promoting the luckiest single sample.
+- Source commit:
+  `225bc871f3a9467acd5fb8e3d9030688c204ea43` (dirty-file count 0)
+- Candidate code commit:
+  `10e2b412080b53b3ee9e6a2169ea5ba67fe5ee4e`
+- Binary SHA-256:
+  `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi1-confirm1
+  ```
+
+- Started: 2026-07-31 02:44:04 CDT; sole Harbor/model evaluation process
+- Score / flips / exceptions / decision: pending
