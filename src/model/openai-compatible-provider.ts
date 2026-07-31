@@ -1,5 +1,4 @@
 import OpenAI from "openai";
-import { LengthFinishReasonError } from "openai/error";
 import { zodResponseFormat } from "openai/helpers/zod";
 import type {
   AgentContext,
@@ -118,7 +117,6 @@ export class OpenAICompatibleProvider implements ModelProvider {
     let failed = true;
     try {
       let completion: CompletionLike | null = null;
-      let fallbackBody = body;
       if (this.#streaming) {
         try {
           const stream = this.#client.chat.completions.stream(
@@ -140,22 +138,10 @@ export class OpenAICompatibleProvider implements ModelProvider {
         } catch (error) {
           if (isAbortError(error) || this.#signal?.aborted) throw error;
           this.#streaming = false;
-          if (error instanceof LengthFinishReasonError) {
-            fallbackBody = {
-              ...body,
-              messages: [
-                ...body.messages,
-                {
-                  role: "user" as const,
-                  content: LENGTH_RECOVERY_INSTRUCTION,
-                },
-              ],
-            };
-          }
         }
       }
       completion ??= await this.#client.chat.completions.parse(
-        { ...fallbackBody, stream: false },
+        { ...body, stream: false },
         this.#requestOptions(),
       );
       usage = modelUsage(completion.usage, this.contextTokens);
@@ -204,9 +190,6 @@ interface CompletionLike {
       }
     | null;
 }
-
-const LENGTH_RECOVERY_INSTRUCTION =
-  "Your previous decision reached the output limit. Return one concise valid sun_decision now. Do not repeat analysis. Choose the single next tool action, complete only if all requested work is already done, or blocked only for a real external dependency.";
 
 function modelUsage(
   usage: CompletionLike["usage"],
