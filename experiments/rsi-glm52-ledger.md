@@ -202,13 +202,22 @@ one pass. The full per-task classification is recorded under Experiment 0.
   despite direct trace evidence that requested work or passing verification
   was absent. The successful `fix-git` control shows the loop already can
   recover from failed tools when it continues.
-- Planned smallest change: amend only the general `complete` contract in
-  `prompts/actor.md`; add a prompt-content regression test. Do not add a
-  planner, extra model call, task-specific wording, or runtime budget.
+- Change: amend only the general `complete` contract in `prompts/actor.md` to
+  require finished work and later passing evidence after a failed check; add a
+  prompt-content regression test. No planner, extra model call, task-specific
+  wording, or runtime budget was added.
 - Expected flips: improvement concentrated in the five completion-gating
   failures; no claim of improvement on the six length-limit/capability
   controls.
-- Code commit: pending
+- Code commit: `10e2b412080b53b3ee9e6a2169ea5ba67fe5ee4e`
+- Synthetic verification:
+
+  ```text
+  bun test tests/instructions.test.ts  # 1 pass, 0 fail
+  bun run typecheck                    # pass
+  bun run check                        # 344 pass, 0 fail
+  ```
+
 - Exact eval command: pending
 - Score / task flips / exceptions: pending
 - Decision: pending
