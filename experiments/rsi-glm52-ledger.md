@@ -1,0 +1,159 @@
+# GLM-5.2 × Sun recursive improvement ledger
+
+This is the durable record for a controlled experiment asking whether GLM-5.2
+can improve the general-purpose Sun harness that runs GLM-5.2, then demonstrate
+a reproducible Terminal-Bench 2 improvement without task-specific behavior,
+extra resources, verifier changes, or selective reporting.
+
+## Experiment contract
+
+- Branch: `rsi/glm52-sun-20260731`
+- Model: local `glm-5.2`, OpenAI-compatible Chat Completions through
+  `http://127.0.0.1:4000/v1`
+- Reasoning: the model/server's native reasoning path with
+  `stream_reasoning = true`; Sun sends no separate effort parameter
+- Sampling: Sun sends no temperature or sampling overrides; provider/server
+  defaults remain fixed
+- Diagnostic dataset: the 12 names frozen in
+  `bench/diagnostic-subset.txt`
+- Attempts: 1
+- Concurrency: 1, matching llama.cpp `N_PARALLEL=1`
+- Agent timeout multiplier: 1.0
+- Sun maximum tool calls: 200
+- Sun maximum output tokens per decision: 4,096
+- Infrastructure-only retries: at most 2 for the four explicit API
+  unavailable/connection exception classes in `bench/run-baseline.sh`
+- Exact Stage B command:
+
+  ```bash
+  cd /project/inniang/sun
+  ./bench/run-baseline.sh subset <unique-job-name>
+  ```
+
+- Full Stage C command:
+
+  ```bash
+  cd /project/inniang/sun
+  ./bench/run-baseline.sh full <unique-job-name>
+  ```
+
+The dataset, task instructions, verifier, rewards, task tests, resources,
+timeouts, concurrency, retries, model, and sampling settings are controls.
+Every job records its source commit, dirty-file count, binary SHA-256, settings,
+and expanded Harbor invocation in
+`bench/jobs/<job-name>/baseline-metadata.txt`.
+
+## Promotion rule
+
+A candidate must first pass synthetic tests, then beat the incumbent on the
+entire fixed 12-task subset. Failed tasks are never selectively combined into
+a reported score. A Stage B winner advances to all 89 tasks and only becomes
+the final incumbent after at least two clean confirmation runs. All gains,
+losses, exceptions, invalid runs, and reversions stay in this ledger.
+
+## Historical harness bring-up
+
+These runs established the measurement path; they are not candidate
+confirmation runs.
+
+| Run | Commit / binary | Result | Interpretation |
+| --- | --- | --- | --- |
+| `sun-subset-v1` | pre-cap binary `7fdfc4af…` | 3 rewards of 1; 5 `AgentTimeoutError`, 3 `NonZeroAgentExitCodeError`, 1 infrastructure HTTP error | The initial adapter had a hidden 600-second Singularity read timeout and did not classify model reloads. Useful only as bring-up evidence. |
+| `sun-subset-v2` | byte-identical pre-cap binary `7fdfc4af…` | 0/12; 8 `AgentTimeoutError` | Generation length, not model health or tool budget, dominated. Median completion was about 435 tokens, p90 about 4,234, and one request reached the 16,384-token cap and consumed about 700 seconds. Trials used only 0–15 of 200 tool calls. |
+| `sun-subset-v3` | commit `63922a8`; cap 4,096 | invalid: externally cancelled after one partial trial | The initiating shell/tool lifetime cancelled Harbor. No score claim. |
+| `sun-subset-v4` | commit `cbcd84d`; binary `9966674e…` | invalid: stopped after 2 scored trials (0, 1) and one cancellation | Accidentally overlapped v5 on a one-slot server, so timing was contaminated. |
+| `sun-subset-v5` | same commit/binary as v4 | invalid: stopped after one scored 0 and one cancellation | Duplicate of v4; deliberately terminated when the overlap was discovered. |
+
+Harness corrections retained before the clean baseline:
+
+- `8a58aa5`: resolve each task image's actual working directory.
+- `13a0171`: retry only Sun verdicts that prove an API infrastructure outage.
+- `63922a8`: cap each decision at 4,096 output tokens; this reduces maximum
+  single-call latency without increasing any resource.
+- `cbcd84d`: put Sun private state under `/tmp/sun-agent`, keeping evaluated
+  task workspaces free of `.agent`.
+- `879ef46`: connect plain-mode provider telemetry to its output stream so
+  Harbor records model duration and tokens instead of zeros.
+
+## Failure taxonomy
+
+Historical v2 non-passes:
+
+- Agent timeout: 8/12 (`chess-best-move`, `extract-elf`, `fix-git`,
+  `largest-eigenval`, `nginx-request-logging`, `prove-plus-comm`, `regex-log`,
+  `sparql-university`). Trace evidence showed long-tail model generations
+  reaching the old 16,384-token cap.
+- Genuine incomplete/incorrect work with a normal agent exit: 4/12
+  (`cobol-modernization`, `model-extraction-relu-logits`,
+  `openssl-selfsigned-cert`, `overfull-hbox`).
+- Maximum tool calls: 0/12; observed range was 0–15 of 200.
+- Provider health: router and direct-backend probes were sub-second while the
+  model's own llama.cpp logs reported about 26.9 output tokens/second.
+
+The clean capped baseline `sun-subset-v6` is still running. Its first completed
+trial, `overfull-hbox`, was a normal 0 rather than an exception: after three
+reads the model chose `complete` with the future-action summary “I need to
+compile the document first…”. Agent execution was 33 seconds, with four model
+decisions, 9,687 input tokens, 529 output tokens, and no `.agent` workspace
+artifact. This is preliminary evidence for Hypothesis 1 below.
+
+## Falsifiable hypotheses
+
+1. **Premature completion is a material normal-exit failure mode.** The current
+   decision contract says when completion is allowed but does not forbid using
+   `complete` to narrate the next step. If the contract explicitly requires
+   all requested work and practical verification to have already happened,
+   fewer trials will exit with future-action or unverified summaries, and the
+   fixed-subset score will improve without more resources.
+2. **The old output ceiling, not tool count, caused most v2 timeouts.** Holding
+   all else fixed at 4,096 tokens should sharply reduce `AgentTimeoutError`
+   relative to v2 while allowing more useful tool calls. v6 will confirm or
+   reject this.
+3. **Failed commands need explicit recovery pressure.** If clean traces show
+   Sun completing immediately after a failed check, a general instruction to
+   diagnose/fix/retry a failed verification should reduce false completion.
+   This is distinct from simply increasing command timeouts.
+4. **Tool-result growth may eventually crowd out early requirements.** If
+   later v6 trials show rising peak prompts, forgotten requirements, or
+   repeated discovery despite fitting within the context budget, preserving a
+   compact task/checklist state should reduce repetitions and omissions. If
+   prompts remain small, reject this hypothesis.
+5. **One-action structured decisions may waste calls on serial reads but are
+   not yet proven score-limiting.** If traces show many adjacent independent
+   reads and substantial model time but no timeouts, a bounded parallel-read
+   mechanism could reduce latency. Do not implement unless the clean baseline
+   establishes this pattern.
+6. **Individual Bash timeout is not currently the primary constraint.** The
+   configured 120-second command limit should only change if traces contain
+   `timedOut: true` on commands that were making progress. A task-level timeout
+   alone is insufficient evidence.
+7. **Infrastructure failures must remain separate from capability failures.**
+   Retry classification should activate only on Sun's anchored final verdict
+   for a real API outage. Any broader matching risks reward distortion and
+   will be rejected.
+
+## Experiment 0 — clean capped baseline
+
+- Date: 2026-07-31
+- Hypothesis: A 4,096-token decision cap removes the pathological v2 latency
+  tail and yields a usable, exception-light baseline.
+- Trace evidence: v2 had 8/12 agent timeouts; a maximum-length 16,384-token
+  call consumed roughly 700 seconds of a 900-second task, while tool calls
+  never approached their limit.
+- Code under evaluation: commits through `879ef46`
+- Source commit: `879ef464327330860fe493b0a1afddc37db16c34`
+- Binary SHA-256:
+  `501d150f3b287136ec0ad0a5c3a6520567aed6d3b5131bebe2fd38dbe5078775`
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-v6
+  ```
+
+- Status: running
+- Score: pending
+- Task flips: pending
+- Exceptions: pending
+- Decision: pending
+- Next hypothesis if confirmed: Hypothesis 1, premature completion.
+
