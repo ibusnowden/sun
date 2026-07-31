@@ -242,5 +242,7 @@ one pass. The full per-task classification is recorded under Experiment 0.
   after its first `coqc` command failed, the model corrected the rewrite,
   reran `coqc`, observed exit 0 and the `.vo`, and only then completed. This is
   the exact recovery mechanism predicted by the hypothesis.
+  `chess-best-move` and `regex-log` remained 0 through their baseline
+  double-cap/length-limit paths.
 - Score / task flips / exceptions: pending
 - Decision: pending
