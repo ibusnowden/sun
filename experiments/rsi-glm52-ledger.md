@@ -306,4 +306,11 @@ one pass. The full per-task classification is recorded under Experiment 0.
   ```
 
 - Started: 2026-07-31 02:44:04 CDT; sole Harbor/model evaluation process
+- Running observation: `overfull-hbox` remained 0 after useful inspection and
+  compile work, but displaced future work into `blocked`.
+  `openssl-selfsigned-cert` remained 0 and directly violated the contract with
+  a summary saying it still needed to create `check_cert.py`. `extract-elf`
+  remained 0 via length exhaustion. `fix-git` remained 1.
+  `prove-plus-comm` independently reproduced the 0→1 flip: it replaced the
+  admits, ran `coqc` successfully, observed the `.vo`, and passed the verifier.
 - Score / flips / exceptions / decision: pending
