@@ -243,6 +243,9 @@ one pass. The full per-task classification is recorded under Experiment 0.
   reran `coqc`, observed exit 0 and the `.vo`, and only then completed. This is
   the exact recovery mechanism predicted by the hypothesis.
   `chess-best-move` and `regex-log` remained 0 through their baseline
-  double-cap/length-limit paths.
+  double-cap/length-limit paths. `nginx-request-logging` remained 0 after six
+  useful tools; instead of its v6 future-action `complete`, it chose `blocked`
+  while saying it needed to continue. The completion-only rule displaced this
+  premature exit without eliminating it.
 - Score / task flips / exceptions: pending
 - Decision: pending
