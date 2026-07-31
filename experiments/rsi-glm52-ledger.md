@@ -131,12 +131,13 @@ artifact. This is preliminary evidence for Hypothesis 1 below.
    Retry classification should activate only on Sun's anchored final verdict
    for a real API outage. Any broader matching risks reward distortion and
    will be rejected.
-8. **The streaming fallback is too broad.** The provider currently retries
-   non-streaming after every non-abort streaming exception. If a structured
-   response reaches the output-length limit, this repeats an already-doomed
-   4,096-token request and roughly doubles the failure latency. Restricting
-   fallback to errors that actually show streaming is unsupported should cut
-   this wasted time without changing output budget or task semantics.
+8. **Structured length-limit recovery loses useful work and has variable
+   value.** The provider retries non-streaming after every non-abort streaming
+   exception. Some capped first attempts recover a short valid action on the
+   retry (`prove-plus-comm`, `chess-best-move`), while others repeat the cap
+   and block (`openssl-selfsigned-cert`, `regex-log`). A better recovery must
+   retain the successful cases; simply removing fallback is falsified by the
+   baseline traces.
 
 ## Experiment 0 — clean capped baseline
 
@@ -157,7 +158,7 @@ artifact. This is preliminary evidence for Hypothesis 1 below.
   ```
 
 - Status: running
-- Interim score: 0/3
+- Interim score: 1/8
 - Interim task results:
   - `overfull-hbox`: 0, normal exit. Premature `complete` after three reads;
     the summary described the compile command it still needed to run.
@@ -168,9 +169,25 @@ artifact. This is preliminary evidence for Hypothesis 1 below.
     decision took 325.9 seconds before Sun blocked.
   - `extract-elf`: 0, normal exit. Premature `complete` after one read; the
     summary said it still needed to inspect the binary and write the script.
-- Interim telemetry: 18,754 input and 3,497 output tokens recorded by Harbor.
+  - `fix-git`: 1, normal exit. Successful control: Sun recovered from two
+    failed Git commands, resolved a cherry-pick conflict, verified the clean
+    repository, and reported the actual result.
+  - `prove-plus-comm`: 0, normal exit. Its only `coqc` command failed, then
+    Sun claimed compilation passed and `plus_comm.vo` existed.
+  - `chess-best-move`: 0, `NonZeroAgentExitCodeError`. Sun recovered from a
+    rejected binary read and used available Python image tooling, but a later
+    decision exhausted the output cap.
+  - `regex-log`: 0, `NonZeroAgentExitCodeError`. Both attempts at the first
+    decision reached the 4,096-token limit, so no tool ran.
+  - `nginx-request-logging`: 0, normal exit. After installing Nginx and making
+    one partial config edit, `complete` said it was “Continuing” with the
+    document root, site config, validation, and startup still undone.
+- Interim telemetry: 80,235 input and 18,251 output tokens recorded by Harbor.
+  This is a lower bound: OpenAI SDK streaming attempts discarded on a
+  length-finish exception do not expose usage to the observer. llama.cpp logs
+  prove those hidden attempts consumed 4,096 output tokens each.
 - Task flips: pending until the full run completes
-- Exceptions: 1 `NonZeroAgentExitCodeError` so far; no agent timeout or API
+- Exceptions: 3 `NonZeroAgentExitCodeError` so far; no agent timeout or API
   infrastructure exception
 - Decision: pending
 - Next hypothesis if confirmed: Hypothesis 1, premature completion.
