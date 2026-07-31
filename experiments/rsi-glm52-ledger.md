@@ -540,9 +540,15 @@ alter the task, model request, verifier, or any resource control.
   command line contained that pattern. The tool exited 143 before the launch.
   The agent then proved QEMU could start with a narrower test, but repeated the
   same broad `pkill -f` construction on the next full launch and again exited
-  143. The trial is still active, so this is not a final task classification;
-  it is durable trace evidence for the process-self-kill and repeated-action
-  hypotheses. No Harbor retry or infrastructure exception occurred.
+  143. It tried a script-file workaround in the same parent command, self-killed
+  a third time, and finally recovered by invoking that already-written script
+  in a separate tool call. QEMU then ran with VNC and control sockets, but the
+  agent found a black framebuffer and its final 199.8-second decision hit the
+  output cap. Final result: reward 0, `NonZeroAgentExitCodeError`, 13 tools, 14
+  model calls, about 23m52s wall time, and no Harbor retry or infrastructure
+  exception. This is durable trace evidence for both the process-self-kill and
+  repeated-action hypotheses; it also shows that separating script creation
+  from execution is a viable no-resource recovery mechanism.
 
 ### Retained incumbent full run
 
