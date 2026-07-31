@@ -574,6 +574,7 @@ alter the task, model request, verifier, or any resource control.
   | 50 | 10:44:55 CDT | 4/50 | 27 | 1 | 790,457 | 130,915 | none |
   | 60 | 12:20:46 CDT | 4/60 | 36 | 1 | 1,092,935 | 174,309 | none |
   | 70 | 13:33:10 CDT | 5/70 | 42 | 2 | 1,166,534 | 188,509 | `polyglot-c-py` |
+  | 80 | 14:12:37 CDT | 5/80 | 48 | 2 | 1,234,742 | 197,281 | none |
 
   The one non-agent error was `qemu-alpine-ssh`: its Singularity task server
   died during environment preparation because the image provided Python 3.9
@@ -667,6 +668,38 @@ alter the task, model request, verifier, or any resource control.
   recorded before the Candidate 1 full run. It is broad trace evidence for
   the completion-contract hypothesis and also pre-registers the one observed
   passing trajectory at regression risk.
+- Task 71, `password-recovery`, made two successful forensic inspections and
+  then returned only `COMPLETE: ...`, with no answer or artifact. It exited
+  normally and scored 0. This evidence-free completion is a Candidate 1 target
+  but is kept separate from the stricter future-action text matcher.
+- Tasks 72 and 74, `feal-differential-cryptanalysis` and
+  `sqlite-db-truncate`, each made useful reads before a small-context decision
+  exhausted the output cap (327.1s and 319.1s respectively). Task 78,
+  `adaptive-rejection-sampler`, successfully installed its required R runtime
+  before its 326.9-second implementation decision hit the same cap. Task 79,
+  `gpt2-codegolf`, made several inspections, had a failed binary-header
+  command, and then capped on a 165.5-second recovery decision. None produced
+  an edit or explicit completion, so none directly tests Candidate 1.
+- Tasks 73 and 75 are additional exact Candidate 1 targets. `sam-cell-seg`
+  made two failed inspection calls, then returned `COMPLETE` saying it would
+  start by inspecting the environment; `fix-code-vulnerability` read only the
+  first 100 lines and returned `COMPLETE` saying it would continue analyzing
+  the file. Both exited normally with no diff and reward 0. Task 77,
+  `modernize-scientific-stack`, successfully read the legacy script, config,
+  and sample data, then returned `COMPLETE` saying “Now I'll create” the
+  requested files; it also had no diff and reward 0. That last phrasing is
+  tracked as evidence-free future work but does not match the frozen word-list
+  scan below.
+- Tasks 76 and 80, `make-doom-for-mips` and `mcmc-sampling-stan`, exited
+  `BLOCKED` while describing the reads or checks they still needed to issue.
+  They scored 0 but are not completion-gate targets.
+- At the exact 80-task checkpoint, the same frozen case-insensitive
+  future-action matcher used at task 70 found 20 normal `COMPLETE` exits: 19
+  zeros and the one `polyglot-c-py` pass. This is an increase of two zero-score
+  targets without changing the matcher after seeing later traces. The
+  `password-recovery` ellipsis and `modernize-scientific-stack` “Now I'll
+  create” handoffs are recorded separately rather than retroactively widening
+  the count.
 
 ### Retained incumbent full run
 
