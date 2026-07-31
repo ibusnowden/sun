@@ -249,5 +249,42 @@ one pass. The full per-task classification is recorded under Experiment 0.
   premature exit without eliminating it. `cobol-modernization` remained 0
   through the same unsupported `COMPLETE: ...` path and did not create
   `program.py`.
-- Score / task flips / exceptions: pending
-- Decision: pending
+  `model-extraction-relu-logits` and `sparql-university` remained 0 through
+  length exhaustion. `largest-eigenval` remained 0 after a one-read
+  future-action completion.
+- Finished: 2026-07-31 02:41:43 CDT
+- Wall time: 1h 6m 16s
+- Score: **2/12 = 0.1667**, versus incumbent **1/12 = 0.0833**
+- Full task comparison:
+
+  | Task | v6 | rsi1 | Model s | Calls | Tools | Classification |
+  | --- | ---: | ---: | ---: | ---: | ---: | --- |
+  | `overfull-hbox` | 0 | 0 | 8 | 1 | 0 | Same future-action `complete`; rule ignored. |
+  | `openssl-selfsigned-cert` | 0 | 0 | 409 | 3 | 2 | Four artifacts, missing script, then length block. |
+  | `extract-elf` | 0 | 0 | 518 | 5 | 4 | More useful inspection than v6, then length block. |
+  | `fix-git` | 1 | 1 | 342 | 12 | 11 | Baseline pass preserved. |
+  | `prove-plus-comm` | 0 | 1 | 270 | 6 | 5 | Corrected failed check, reran it successfully, verifier passed. |
+  | `chess-best-move` | 0 | 0 | 574 | 8 | 7 | Capability/length block. |
+  | `regex-log` | 0 | 0 | 324 | 1 | 0 | First decision double-cap. |
+  | `nginx-request-logging` | 0 | 0 | 152 | 7 | 6 | Future work displaced from `complete` to `blocked`. |
+  | `cobol-modernization` | 0 | 0 | 313 | 4 | 3 | Unsupported `COMPLETE: ...`; no implementation. |
+  | `model-extraction-relu-logits` | 0 | 0 | 329 | 2 | 1 | Post-read length block. |
+  | `sparql-university` | 0 | 0 | 357 | 3 | 2 | Post-read length block. |
+  | `largest-eigenval` | 0 | 0 | 9 | 2 | 1 | Future-action `complete`; rule ignored. |
+
+- Gains/losses: one gain (`prove-plus-comm` 0→1), zero losses.
+- Exceptions: 7 `NonZeroAgentExitCodeError`; zero `AgentTimeoutError`, API
+  infrastructure exception, retry, or cancellation.
+- Recorded telemetry: 139,584 input and 39,425 output tokens, again a lower
+  bound because capped streaming attempts do not report usage.
+- Interpretation: the falsifiable mechanism succeeded on the strongest
+  failed-verification case and preserved the sole control pass, but prose
+  compliance was inconsistent. It did not solve structured length exhaustion,
+  and in one case merely moved an invalid completion to `blocked`.
+- Decision: **keep provisionally as the Stage B winner**, but do not promote
+  or claim reproducibility from one run. Run the entire fixed subset again
+  unchanged; if the proof flip does not repeat, treat this result as sampling
+  variance and reconsider the candidate.
+- Next hypothesis after confirmation: replace the identical retry after a
+  structured length failure with an explicitly concise recovery request,
+  holding the existing two-attempt budget and all benchmark controls fixed.
