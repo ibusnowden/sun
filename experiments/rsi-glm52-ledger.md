@@ -572,6 +572,7 @@ alter the task, model request, verifier, or any resource control.
   | 30 | 08:43:02 CDT | 3/30 | 15 | 0 | 533,796 | 76,680 | `git-leak-recovery` |
   | 40 | 09:48:18 CDT | 4/40 | 22 | 0 | 663,613 | 103,417 | `fix-git` |
   | 50 | 10:44:55 CDT | 4/50 | 27 | 1 | 790,457 | 130,915 | none |
+  | 60 | 12:20:46 CDT | 4/60 | 36 | 1 | 1,092,935 | 174,309 | none |
 
   The one non-agent error was `qemu-alpine-ssh`: its Singularity task server
   died during environment preparation because the image provided Python 3.9
@@ -604,6 +605,15 @@ alter the task, model request, verifier, or any resource control.
   ... then implement /app/program.py.” No implementation existed; the normal
   exit scored 0. This directly matches the candidate's future-action and
   failed-check completion hypothesis. Aggregate at 58: **4/58 = 0.0690**.
+- Task 60, `pypi-server`, produced the second `AgentTimeoutError`. It built the
+  package and distributions, launched a temporary server, and attempted an
+  install/function check, but killed that server and then spent the remaining
+  fixed 900-second agent budget diagnosing another listener on required port
+  8080. It never left the requested server running. Result: reward 0, 41,058
+  input and 16,377 recorded output tokens. This is process/background-service
+  handling plus inefficient diagnosis, not a provider or Harbor failure; it
+  is not a completion-gate target because the baseline did not terminate by
+  claiming completion.
 
 ### Retained incumbent full run
 
