@@ -15,6 +15,11 @@ SUN_DIR=/project/inniang/sun
 DATASET_DIR=/project/inniang/terminal-bench-2
 SIF_CACHE=/project/inniang/.cache/harbor-sif
 JOBS_DIR="$SUN_DIR/bench/jobs"
+# A historical Sun build can be measured with the current, frozen adapter by
+# pointing these two variables at its binary and checkout. This changes only
+# what is uploaded; every Harbor and model control below remains identical.
+EVAL_BINARY=${SUN_EVAL_BINARY:-"$SUN_DIR/dist/sun"}
+EVAL_SOURCE_DIR=${SUN_EVAL_SOURCE_DIR:-"$SUN_DIR"}
 
 # --- frozen settings -------------------------------------------------------
 MODEL=glm-5.2
@@ -50,8 +55,8 @@ RETRY_ON=(
 mode=${1:?usage: run-baseline.sh subset-or-full-or-oracle [job-name]}
 job_name=${2:-sun-$mode-$(date +%Y%m%d-%H%M%S)}
 
-if [[ ! -x "$SUN_DIR/dist/sun" ]]; then
-  echo "dist/sun is missing — run 'bun run build' first." >&2
+if [[ ! -x "$EVAL_BINARY" ]]; then
+  echo "Sun evaluation binary is missing or not executable: $EVAL_BINARY" >&2
   exit 1
 fi
 
@@ -60,10 +65,11 @@ mkdir -p "$JOBS_DIR/$job_name"
 {
   echo "job_name       $job_name"
   echo "mode           $mode"
-  echo "sun_version    $("$SUN_DIR/dist/sun" --version)"
-  echo "sun_commit     $(git -C "$SUN_DIR" rev-parse HEAD 2>/dev/null || echo uncommitted)"
-  echo "sun_dirty      $(git -C "$SUN_DIR" status --porcelain 2>/dev/null | wc -l) file(s)"
-  echo "binary_sha256  $(sha256sum "$SUN_DIR/dist/sun" | cut -d' ' -f1)"
+  echo "sun_version    $("$EVAL_BINARY" --version)"
+  echo "sun_commit     $(git -C "$EVAL_SOURCE_DIR" rev-parse HEAD 2>/dev/null || echo uncommitted)"
+  echo "sun_dirty      $(git -C "$EVAL_SOURCE_DIR" status --porcelain 2>/dev/null | wc -l) file(s)"
+  echo "binary_path    $EVAL_BINARY"
+  echo "binary_sha256  $(sha256sum "$EVAL_BINARY" | cut -d' ' -f1)"
   echo "model          $MODEL"
   echo "base_url       $BASE_URL"
   echo "max_tool_calls $MAX_TOOL_CALLS"
@@ -93,6 +99,7 @@ done
 agent=(
   -a bench.sun_harbor:Sun
   -m "$MODEL"
+  --ak "binary_path=$EVAL_BINARY"
   --ak "base_url=$BASE_URL"
   --ak "max_tool_calls=$MAX_TOOL_CALLS"
 )
