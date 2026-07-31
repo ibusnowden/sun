@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { runProcess } from "../src/core/process.ts";
@@ -19,6 +19,31 @@ afterEach(async () => {
  * refuse to read what it finds there, or if no command is ever approved.
  */
 describe("SUN_UNATTENDED", () => {
+  test("plain mode emits model timing and token telemetry", () => {
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const ui = new PlainUI();
+      ui.observer.onPhaseStart?.("decide");
+      ui.observer.onPhaseEnd?.("decide", {
+        durationMs: 1_234,
+        usage: {
+          promptTokens: 417,
+          completionTokens: 435,
+          totalTokens: 852,
+          contextTokens: 262_144,
+        },
+        failed: false,
+      });
+
+      expect(log.mock.calls).toEqual([
+        ["[model] working"],
+        ["[model] decide done in 1.2s · 417 prompt / 435 completion tokens"],
+      ]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test("bash reaches the real filesystem, and is contained again by default", async () => {
     const { path, cleanup } = await temporaryDirectory();
     cleanups.push(cleanup);

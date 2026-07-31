@@ -58,7 +58,14 @@ export class PlainUI implements ApprovalHandler {
     }
   };
 
-  readonly observer: ProviderObserver = {};
+  /** Model telemetry uses the same line-oriented event stream as tool calls. */
+  readonly observer: ProviderObserver = {
+    onPhaseStart: (phase) => this.handle({ type: "model_start", phase }),
+    onThinking: (phase, delta) =>
+      this.handle({ type: "thinking", phase, delta }),
+    onPhaseEnd: (phase, info) =>
+      this.handle({ type: "model_end", phase, ...info }),
+  };
 
   async confirm(request: ApprovalRequest): Promise<boolean> {
     // Unattended, there is nobody to ask, and a denial is indistinguishable
