@@ -549,6 +549,13 @@ alter the task, model request, verifier, or any resource control.
   exception. This is durable trace evidence for both the process-self-kill and
   repeated-action hypotheses; it also shows that separating script creation
   from execution is a viable no-resource recovery mechanism.
+- First full-baseline pass at 14/89 (2026-07-31 07:38 CDT):
+  `log-summary-date-ranges` passed after reading one sample, writing
+  `summary.csv`, and verifying its 15 rows and date windows. Aggregate became
+  **1/14 = 0.0714**, with 9 `NonZeroAgentExitCodeError` trials and zero retry,
+  timeout, cancellation, or infrastructure exception. This successful,
+  short-horizon trajectory is a control against treating every baseline task
+  as an inference or harness failure.
 
 ### Retained incumbent full run
 
