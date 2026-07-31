@@ -313,4 +313,42 @@ one pass. The full per-task classification is recorded under Experiment 0.
   remained 0 via length exhaustion. `fix-git` remained 1.
   `prove-plus-comm` independently reproduced the 0→1 flip: it replaced the
   admits, ran `coqc` successfully, observed the `.vo`, and passed the verifier.
-- Score / flips / exceptions / decision: pending
+- Finished: 2026-07-31 03:43:48 CDT
+- Wall time: 59m 42s
+- Score: **2/12 = 0.1667**
+- Passes: `fix-git`, `prove-plus-comm` — identical to the first candidate run.
+- Gains/losses versus v6: `prove-plus-comm` 0→1; zero losses.
+- Exceptions: 7 `NonZeroAgentExitCodeError`; zero `AgentTimeoutError`, API
+  infrastructure exception, retry, or cancellation.
+- Recorded telemetry: 117,479 input and 22,390 output tokens, subject to the
+  same hidden capped-attempt undercount.
+- Interpretation: the candidate reproduced both its score and its exact task
+  flip with a byte-identical binary. Prompt compliance remains inconsistent,
+  but the failed-verification recovery is no longer a single lucky result.
+- Decision: **promote to Stage B incumbent** at 2/12. Retain the completion
+  contract and test while evaluating the next causal axis. Full 89-task
+  promotion and another confirmation remain required before a final claim.
+
+## Experiment 2 — length-aware retry context
+
+- Date: 2026-07-31
+- Hypothesis: When a structured streaming decision reaches the output cap, the
+  existing non-stream retry repeats the same request with no evidence that the
+  first attempt was too long. Keeping the same two-request and token budgets
+  but telling only the retry to return one concise next action will convert
+  some double-caps into usable decisions.
+- Trace evidence: clean baseline, rsi1, and confirmation traces repeatedly show
+  two consecutive 4,096-token attempts on the same context. This affected
+  `regex-log`, `model-extraction-relu-logits`, `sparql-university`, and several
+  later decisions in other tasks. The fallback is triggered by a broad catch
+  in `OpenAICompatibleProvider` and receives the byte-equivalent message body.
+- Planned smallest change: distinguish the SDK's
+  `LengthFinishReasonError`; append a concise recovery instruction only to the
+  already-existing non-stream retry. Keep two attempts, `max_tokens`, timeout,
+  model, sampling, and every benchmark control unchanged. Add a synthetic
+  streaming integration test that emits `finish_reason: length`, verifies the
+  retry message, and proves the retry returns a valid structured decision.
+- Expected effect: fewer double-cap agent exits, more tool decisions, and no
+  loss of the two incumbent passes. Merely reducing wall time without verifier
+  gains is not a score improvement.
+- Code commit / tests / eval / score / decision: pending
