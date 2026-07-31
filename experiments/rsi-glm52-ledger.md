@@ -218,6 +218,17 @@ one pass. The full per-task classification is recorded under Experiment 0.
   bun run check                        # 344 pass, 0 fail
   ```
 
-- Exact eval command: pending
+- Evaluation source commit:
+  `4260decdb3ef3112bb1e57f78e980fbafa4088f6` (candidate code commit
+  `10e2b412080b53b3ee9e6a2169ea5ba67fe5ee4e`, dirty-file count 0)
+- Binary SHA-256:
+  `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`
+- Exact eval command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi1
+  ```
+
+- Started: 2026-07-31 01:35:25 CDT; sole Harbor/model evaluation process
 - Score / task flips / exceptions: pending
 - Decision: pending
