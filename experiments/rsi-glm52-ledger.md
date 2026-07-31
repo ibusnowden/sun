@@ -597,6 +597,13 @@ alter the task, model request, verifier, or any resource control.
   exception. Keep the zero and do not rerun it; classify the generation as an
   agent failure and the additional delay/null verifier result as verifier-side
   infrastructure behavior.
+- Task 58, `cobol-modernization`, is a pre-registered full-suite target for
+  Candidate 1. The clean baseline read the source, then a data-inspection
+  command ended 127 because `xxd` was unavailable. It returned `COMPLETE`
+  anyway while stating: “My next step is to compile and run the COBOL program
+  ... then implement /app/program.py.” No implementation existed; the normal
+  exit scored 0. This directly matches the candidate's future-action and
+  failed-check completion hypothesis. Aggregate at 58: **4/58 = 0.0690**.
 
 ### Retained incumbent full run
 
