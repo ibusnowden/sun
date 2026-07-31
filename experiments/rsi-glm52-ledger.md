@@ -351,4 +351,16 @@ one pass. The full per-task classification is recorded under Experiment 0.
 - Expected effect: fewer double-cap agent exits, more tool decisions, and no
   loss of the two incumbent passes. Merely reducing wall time without verifier
   gains is not a score improvement.
-- Code commit / tests / eval / score / decision: pending
+- Code commit: `42fbb6b129d6f94714bc42680bd51f10ba056597`
+- Synthetic verification:
+
+  ```text
+  bun test tests/openai-compatible-provider.test.ts  # 5 pass, 0 fail
+  bun run typecheck                                  # pass
+  bun run check                                      # 345 pass, 0 fail
+  ```
+
+  The new integration fixture streams `finish_reason: length`, proves exactly
+  one non-stream retry occurs, proves its `max_tokens` is unchanged, and checks
+  that only that retry receives the concise next-action instruction.
+- Eval / score / decision: pending
