@@ -60,27 +60,39 @@ const publishCall = z.object({
 
 export const decisionEnvelopeSchema = z.object({
   decision: z.discriminatedUnion("kind", [
-    z.object({
-      kind: z.literal("tool"),
-      call: z.discriminatedUnion("tool", [
-        readCall,
-        editCall,
-        writeCall,
-        bashCall,
-        fetchCall,
-        publishCall,
-      ]),
-    }),
-    z.object({
-      kind: z.literal("complete"),
-      summary: z.string().min(1),
-      // Only meaningful under an active goal, and only ever advisory: the
-      // session loop decides what the verdict costs. Null on a normal task.
-      goal: z.enum(["achieved", "continue", "blocked"]).nullable(),
-    }),
-    z.object({
-      kind: z.literal("blocked"),
-      reason: z.string().min(1),
-    }),
+    z
+      .object({
+        kind: z.literal("tool"),
+        call: z.discriminatedUnion("tool", [
+          readCall,
+          editCall,
+          writeCall,
+          bashCall,
+          fetchCall,
+          publishCall,
+        ]),
+      })
+      .describe(
+        "Choose when one more investigation, edit, or verification can advance the task. Call exactly one tool.",
+      ),
+    z
+      .object({
+        kind: z.literal("complete"),
+        summary: z.string().min(1),
+        // Only meaningful under an active goal, and only ever advisory: the
+        // session loop decides what the verdict costs. Null on a normal task.
+        goal: z.enum(["achieved", "continue", "blocked"]).nullable(),
+      })
+      .describe(
+        "Choose only when the requested deliverable is ready. The summary must report completed work, not an action or work that remains.",
+      ),
+    z
+      .object({
+        kind: z.literal("blocked"),
+        reason: z.string().min(1),
+      })
+      .describe(
+        "Choose only when progress truly requires user input or an unavailable dependency. If a provided tool can continue the work, choose tool instead.",
+      ),
   ]),
 });
