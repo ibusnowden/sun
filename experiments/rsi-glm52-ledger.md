@@ -437,4 +437,15 @@ one pass. The full per-task classification is recorded under Experiment 0.
 - Expected effect: at least one premature terminal decision becomes continued
   tool use and a verifier pass, with both incumbent passes preserved. More
   tool use without a score gain is insufficient.
-- Code commit / verification / evaluation: pending
+- Code commit: `79d64ac665dd62dbe8398496ce84ed1d6a193b07`
+- Synthetic verification:
+
+  ```text
+  bun test tests/openai-compatible-provider.test.ts  # 4 pass, 0 fail
+  bun run typecheck                                  # pass
+  bun run check                                      # 344 pass, 0 fail
+  ```
+
+  The provider fixture inspected the actual outgoing request and found all
+  three descriptions on the corresponding `anyOf` variants.
+- Evaluation: pending
