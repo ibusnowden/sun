@@ -623,6 +623,26 @@ alter the task, model request, verifier, or any resource control.
   it exited. No retry occurred, the task remains a zero, and the zero-byte
   Harbor lock file was left untouched. This intervention restored the frozen
   one-process condition rather than adding resources or selecting a result.
+- Task 63, `sparql-university`, is a second pre-registered full-suite target
+  for Candidate 1. The clean baseline successfully read both halves of the
+  graph, then returned `COMPLETE` with no diff while saying: “I need to read
+  the rest of the file and then construct the SPARQL query.” It exited
+  normally and scored 0. This is an exact future-action completion after
+  successful discovery, with no command, provider, or infrastructure failure
+  to confound the candidate comparison.
+- Tasks 64–65, `filter-js-from-html` and `largest-eigenval`, both scored 0
+  with `NonZeroAgentExitCodeError`. Task 64 exhausted the output cap on its
+  first 321.8-second decision and made no tool call. Task 65 made two fast,
+  relevant reads, then exhausted the same cap on a 327.9-second third decision
+  before editing. Their small prompts distinguish these events from context
+  growth, and neither is a completion-gate target.
+- Task 66, `polyglot-c-py`, passed, bringing the aggregate to **5/66 =
+  0.0758**. Its 308.8-second edit decision produced 3,809 completion tokens
+  without hitting the 4,096-token cap, providing a successful long-generation
+  control. The final response said it would verify both interpreters but
+  stopped without a post-write tool call. Candidate 1 should cause that
+  validation to occur; because the baseline artifact already passed, record
+  this trial as a possible regression as well as a completion-contract test.
 
 ### Retained incumbent full run
 
