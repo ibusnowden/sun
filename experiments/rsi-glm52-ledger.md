@@ -493,4 +493,10 @@ one pass. The full per-task classification is recorded under Experiment 0.
   but it does not enforce the terminal semantics and introduced a pass
   regression. The candidate is strictly dominated by the confirmed 2/12
   incumbent.
-- Decision: **revert**. Retain Candidate 1 only.
+- Decision: **revert**. Retain Candidate 1 only. Revert commit:
+  `be6fc54ff2d6315a694189fbab6dfe88f85bb0b2`; typecheck and all 344 tests pass
+  after the revert.
+- Next stage: Candidate 1 has beaten the clean subset baseline in two
+  byte-identical runs. Freeze further Stage B prompt experiments and obtain
+  full-suite evidence for the clean baseline and retained incumbent under the
+  same 89-task contract.
