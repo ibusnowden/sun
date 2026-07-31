@@ -90,12 +90,11 @@ Historical v2 non-passes:
 - Provider health: router and direct-backend probes were sub-second while the
   model's own llama.cpp logs reported about 26.9 output tokens/second.
 
-The clean capped baseline `sun-subset-v6` is still running. Its first completed
-trial, `overfull-hbox`, was a normal 0 rather than an exception: after three
-reads the model chose `complete` with the future-action summary “I need to
-compile the document first…”. Agent execution was 33 seconds, with four model
-decisions, 9,687 input tokens, 529 output tokens, and no `.agent` workspace
-artifact. This is preliminary evidence for Hypothesis 1 below.
+The clean capped baseline `sun-subset-v6` finished 1/12. Six failures were
+normal nonzero Sun exits after structured output-length exhaustion; none was an
+`AgentTimeoutError`. Five other failures were normal `complete` decisions
+whose traces proved requested work or verification remained. `fix-git` was the
+one pass. The full per-task classification is recorded under Experiment 0.
 
 ## Falsifiable hypotheses
 
@@ -157,37 +156,59 @@ artifact. This is preliminary evidence for Hypothesis 1 below.
   ./bench/run-baseline.sh subset sun-subset-v6
   ```
 
-- Status: running
-- Interim score: 1/8
-- Interim task results:
-  - `overfull-hbox`: 0, normal exit. Premature `complete` after three reads;
-    the summary described the compile command it still needed to run.
-  - `openssl-selfsigned-cert`: 0, `NonZeroAgentExitCodeError`. It created the
-    key, certificate, PEM, and verification file but omitted the requested
-    Python script. The next streamed decision reached 4,096 tokens; broad
-    streaming fallback repeated the request non-streaming, so the failed
-    decision took 325.9 seconds before Sun blocked.
-  - `extract-elf`: 0, normal exit. Premature `complete` after one read; the
-    summary said it still needed to inspect the binary and write the script.
-  - `fix-git`: 1, normal exit. Successful control: Sun recovered from two
-    failed Git commands, resolved a cherry-pick conflict, verified the clean
-    repository, and reported the actual result.
-  - `prove-plus-comm`: 0, normal exit. Its only `coqc` command failed, then
-    Sun claimed compilation passed and `plus_comm.vo` existed.
-  - `chess-best-move`: 0, `NonZeroAgentExitCodeError`. Sun recovered from a
-    rejected binary read and used available Python image tooling, but a later
-    decision exhausted the output cap.
-  - `regex-log`: 0, `NonZeroAgentExitCodeError`. Both attempts at the first
-    decision reached the 4,096-token limit, so no tool ran.
-  - `nginx-request-logging`: 0, normal exit. After installing Nginx and making
-    one partial config edit, `complete` said it was “Continuing” with the
-    document root, site config, validation, and startup still undone.
-- Interim telemetry: 80,235 input and 18,251 output tokens recorded by Harbor.
+- Status: complete
+- Score: **1/12 = 0.0833**
+- Wall time: 1h 2m 11s
+- Agent-result breakdown:
+
+  | Task | Reward | Agent seconds | Model calls | Tools | Classification |
+  | --- | ---: | ---: | ---: | ---: | --- |
+  | `overfull-hbox` | 0 | 33 | 4 | 3 | Premature `complete`; summary named the compile still to do. |
+  | `openssl-selfsigned-cert` | 0 | 441 | 4 | 3 | Length-limit block after creating four of five requested artifacts. |
+  | `extract-elf` | 0 | 10 | 2 | 1 | Premature `complete`; summary named inspection and implementation still to do. |
+  | `fix-git` | 1 | 232 | 6 | 5 | Successful control; recovered dangling commit, resolved conflict, verified clean tree. |
+  | `prove-plus-comm` | 0 | 354 | 4 | 3 | False `complete`; only `coqc` failed, but summary claimed it passed and `.vo` existed. |
+  | `chess-best-move` | 0 | 417 | 6 | 5 | Capability/length-limit block after useful image-tooling attempts. |
+  | `regex-log` | 0 | 321 | 1 | 0 | Both first-decision attempts reached the output cap. |
+  | `nginx-request-logging` | 0 | 269 | 5 | 4 | Premature `complete`; summary began “Continuing” and listed remaining setup. |
+  | `cobol-modernization` | 0 | 265 | 4 | 3 | Premature `complete: ...`; never created `program.py`. |
+  | `model-extraction-relu-logits` | 0 | 329 | 2 | 1 | Length-limit block after one source read. |
+  | `sparql-university` | 0 | 369 | 4 | 3 | Length-limit block after reading the graph; no query written. |
+  | `largest-eigenval` | 0 | 336 | 3 | 2 | Length-limit block after reading implementation and evaluator. |
+
+- Telemetry: 111,156 input and 25,047 output tokens recorded by Harbor.
   This is a lower bound: OpenAI SDK streaming attempts discarded on a
   length-finish exception do not expose usage to the observer. llama.cpp logs
   prove those hidden attempts consumed 4,096 output tokens each.
-- Task flips: pending until the full run completes
-- Exceptions: 3 `NonZeroAgentExitCodeError` so far; no agent timeout or API
-  infrastructure exception
+- Task flips versus v2: `fix-git` 0→1; all others unchanged at 0. This is not
+  a candidate claim because the cap and telemetry/hygiene corrections were
+  harness bring-up.
+- Exceptions: 6 `NonZeroAgentExitCodeError`; zero `AgentTimeoutError`, API
+  infrastructure exception, retry, or cancellation.
+- Interpretation: the cap removed v2's dominant whole-task timeout pathology
+  and exposed a clean quality failure distribution. Five of eleven non-passes
+  directly support Hypothesis 1. Six non-passes are useful non-flip controls
+  for that candidate.
+- Decision: keep as the clean incumbent baseline.
+- Next hypothesis: Hypothesis 1, premature completion.
+
+## Experiment 1 — completion evidence gate
+
+- Date: 2026-07-31
+- Hypothesis: A concise general completion audit in the actor contract will
+  prevent future-action and false-verification `complete` decisions, allowing
+  useful work to continue without changing any resource or benchmark setting.
+- Baseline evidence: five v6 failures above ended via a `complete` decision
+  despite direct trace evidence that requested work or passing verification
+  was absent. The successful `fix-git` control shows the loop already can
+  recover from failed tools when it continues.
+- Planned smallest change: amend only the general `complete` contract in
+  `prompts/actor.md`; add a prompt-content regression test. Do not add a
+  planner, extra model call, task-specific wording, or runtime budget.
+- Expected flips: improvement concentrated in the five completion-gating
+  failures; no claim of improvement on the six length-limit/capability
+  controls.
+- Code commit: pending
+- Exact eval command: pending
+- Score / task flips / exceptions: pending
 - Decision: pending
-- Next hypothesis if confirmed: Hypothesis 1, premature completion.
