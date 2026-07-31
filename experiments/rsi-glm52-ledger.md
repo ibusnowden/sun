@@ -556,6 +556,24 @@ alter the task, model request, verifier, or any resource control.
   timeout, cancellation, or infrastructure exception. This successful,
   short-horizon trajectory is a control against treating every baseline task
   as an inference or harness failure.
+- Reconstructed checkpoints after the supervising session was interrupted;
+  these are exact sums of the immutable per-trial `result.json` files ordered
+  by recorded start time, not estimates from the later aggregate:
+
+  | Completed | Local finish | Score | Agent errors | Other errors | Input | Output | New passes |
+  | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |
+  | 20 | 08:02:58 CDT | 2/20 | 11 | 0 | 469,943 | 55,628 | `vulnerable-secret` |
+  | 30 | 08:43:02 CDT | 3/30 | 15 | 0 | 533,796 | 76,680 | `git-leak-recovery` |
+  | 40 | 09:48:18 CDT | 4/40 | 22 | 0 | 663,613 | 103,417 | `fix-git` |
+  | 50 | 10:44:55 CDT | 4/50 | 27 | 1 | 790,457 | 130,915 | none |
+
+  The one non-agent error was `qemu-alpine-ssh`: its Singularity task server
+  died during environment preparation because the image provided Python 3.9
+  while the fetched pip bootstrap required Python 3.10. Sun never started,
+  `agent_result` and verifier result were null, and Harbor recorded
+  `RuntimeError` with no retry. Treat this as benchmark infrastructure failure,
+  not model capability or a harness regression; do not selectively rerun or
+  omit it from the 89-task result.
 
 ### Retained incumbent full run
 
