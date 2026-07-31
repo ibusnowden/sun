@@ -230,5 +230,10 @@ one pass. The full per-task classification is recorded under Experiment 0.
   ```
 
 - Started: 2026-07-31 01:35:25 CDT; sole Harbor/model evaluation process
+- Running observation: `overfull-hbox` remained 0. The very first decision
+  used no tools and completed with “I need to inspect the files first before
+  making any changes. Let me read all three files and try compiling.” This
+  directly violated the new prompt contract, so the prompt-only mechanism did
+  not repair that baseline failure.
 - Score / task flips / exceptions: pending
 - Decision: pending
