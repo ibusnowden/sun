@@ -238,6 +238,9 @@ one pass. The full per-task classification is recorded under Experiment 0.
   the same missing-script/length-limit path. `extract-elf` remained 0, but
   changed from a one-tool premature completion to four useful inspection
   tools followed by two capped attempts; behavior improved without a verifier
-  flip. The `fix-git` control remained 1.
+  flip. The `fix-git` control remained 1. `prove-plus-comm` flipped 0→1:
+  after its first `coqc` command failed, the model corrected the rewrite,
+  reran `coqc`, observed exit 0 and the `.vo`, and only then completed. This is
+  the exact recovery mechanism predicted by the hypothesis.
 - Score / task flips / exceptions: pending
 - Decision: pending
