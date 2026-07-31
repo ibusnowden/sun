@@ -39,6 +39,7 @@ afterEach(async () => {
     "SUN_MODEL",
     "SUN_BASE_URL",
     "SUN_API_KEY_ENV",
+    "SUN_AGENT_DIRECTORY",
   ]) {
     if (originalEnvironment[name] === undefined) delete process.env[name];
     else process.env[name] = originalEnvironment[name];
@@ -329,6 +330,27 @@ describe("configuration invariants", () => {
       streamReasoning: false,
     });
     expect(await readFile(configPath, "utf8")).toContain("custom-model");
+  });
+
+  test("automation can keep agent state outside the workspace", async () => {
+    const repository = await temporaryDirectory();
+    const state = await temporaryDirectory();
+    cleanups.push(repository.cleanup, state.cleanup);
+    const agentDirectory = join(state.path, "sun-state");
+    process.env.SUN_AGENT_DIRECTORY = agentDirectory;
+
+    const config = await loadConfig(repository.path);
+
+    expect(config).toMatchObject({
+      repository: resolve(repository.path),
+      agentDirectory: resolve(agentDirectory),
+    });
+    expect(await readFile(join(agentDirectory, "config.toml"), "utf8")).toContain(
+      "model_max_tokens = 16384",
+    );
+    await expect(stat(join(repository.path, ".agent"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 
   test("applies precedence overrides, environment, TOML, defaults", async () => {

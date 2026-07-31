@@ -126,6 +126,11 @@ stream_reasoning = true
 When `SUN_API_KEY` is unset, the local provider sends the non-secret fallback
 value `local`.
 
+Sun normally keeps config and session state in `<workspace>/.agent`. An
+automation harness can set `SUN_AGENT_DIRECTORY` to an absolute path outside
+the workspace when the workspace tree is itself an evaluated output. The
+explicit `sun init` command always initializes `<workspace>/.agent`.
+
 ```bash
 sun doctor
 ```

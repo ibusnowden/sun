@@ -67,6 +67,7 @@ _DEFAULT_BINARY = Path(__file__).resolve().parent.parent / "dist" / "sun"
 _FALLBACK_WORKSPACE = "/app"
 
 _OUTPUT_FILENAME = "sun.txt"
+_REMOTE_AGENT_DIRECTORY = "/tmp/sun-agent"
 
 # `PlainUI` line formats, from src/tui/plain-ui.ts.
 _TOOL_START = re.compile(r"^\[tool\] (?P<tool>\S+) (?P<detail>.*?) — (?P<why>.*)$")
@@ -227,6 +228,7 @@ class Sun(BaseInstalledAgent):
             "SUN_PROVIDER": "openai-compatible",
             "SUN_BASE_URL": self._base_url,
             "SUN_API_KEY": self._api_key,
+            "SUN_AGENT_DIRECTORY": _REMOTE_AGENT_DIRECTORY,
             "HOME": "/root",
         }
         if self._parsed_model_name:
@@ -247,7 +249,7 @@ class Sun(BaseInstalledAgent):
     ) -> None:
         self._instruction = instruction
         workspace = await self._resolve_workspace(environment)
-        await self._write_config(environment, workspace)
+        await self._write_config(environment)
         await self.exec_as_root(
             environment,
             command=(
@@ -262,23 +264,24 @@ class Sun(BaseInstalledAgent):
             timeout_sec=self._exec_timeout_sec,
         )
 
-    async def _write_config(self, environment: BaseEnvironment, workspace: str) -> None:
+    async def _write_config(self, environment: BaseEnvironment) -> None:
         """Seed the settings Sun reads only from its config file.
 
-        Not extra pollution: `loadConfig` calls `initializeRepository`
-        unconditionally, so Sun creates `<workspace>/.agent/config.toml` on
-        every run whatever we do. It writes only if the file is missing, so
-        seeding it first simply decides the values instead of taking defaults.
-        Everything else keeps Sun's own defaults, and the model and endpoint
-        still come from the environment, which outranks this file.
+        Benchmark workspaces are outputs: a task may inspect its own tree or
+        require that no unrelated artifacts remain. Keep Sun's private state
+        under /tmp and point loadConfig there with SUN_AGENT_DIRECTORY. The
+        file is still seeded before Sun starts because model_max_tokens has no
+        command-line or environment override. Everything else keeps Sun's own
+        defaults, and the model and endpoint still come from the environment,
+        which outranks this file.
         """
         config = f"# Written by the Harbor adapter.\nmodel_max_tokens = {self._model_max_tokens}\n"
         await self.exec_as_root(
             environment,
             command=(
-                f"mkdir -p {shlex.quote(workspace)}/.agent && "
+                f"mkdir -p {shlex.quote(_REMOTE_AGENT_DIRECTORY)} && "
                 f"printf '%s' {shlex.quote(config)} "
-                f"> {shlex.quote(workspace)}/.agent/config.toml"
+                f"> {shlex.quote(_REMOTE_AGENT_DIRECTORY)}/config.toml"
             ),
         )
 

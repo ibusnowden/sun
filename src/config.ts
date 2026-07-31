@@ -33,6 +33,10 @@ type TomlConfig = Partial<{
 
 export async function initializeRepository(repository: string): Promise<string> {
   const agentDirectory = join(resolve(repository), ".agent");
+  return initializeAgentDirectory(agentDirectory);
+}
+
+async function initializeAgentDirectory(agentDirectory: string): Promise<string> {
   await mkdir(agentDirectory, { recursive: true });
   await writeIfMissing(join(agentDirectory, "config.toml"), DEFAULT_CONFIG);
   return agentDirectory;
@@ -52,7 +56,12 @@ export async function loadConfig(
   > & { baseUrl?: string } = {},
 ): Promise<SunConfig> {
   const root = resolve(repository);
-  const agentDirectory = await initializeRepository(root);
+  // Automation can keep Sun's private state out of a workspace whose exact
+  // contents are part of the result (for example, a benchmark task). Normal
+  // use remains repository-local, and `sun init` always initializes `.agent`.
+  const agentDirectory = process.env.SUN_AGENT_DIRECTORY
+    ? await initializeAgentDirectory(resolve(process.env.SUN_AGENT_DIRECTORY))
+    : await initializeRepository(root);
   const parsed = parse(
     await readFile(join(agentDirectory, "config.toml"), "utf8"),
   ) as TomlConfig;
