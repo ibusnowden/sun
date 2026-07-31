@@ -500,3 +500,37 @@ one pass. The full per-task classification is recorded under Experiment 0.
   byte-identical runs. Freeze further Stage B prompt experiments and obtain
   full-suite evidence for the clean baseline and retained incumbent under the
   same 89-task contract.
+
+## Stage C — matched full-suite evaluation
+
+The runner can now upload a historical binary from a clean detached worktree
+while retaining the same current Harbor adapter. Runner-only commit:
+`44a64bddbd12e86b3a82e58d57aa6b906f72916b`; `bash -n` passes. This does not
+alter the task, model request, verifier, or any resource control.
+
+### Clean full baseline
+
+- Source: `879ef464327330860fe493b0a1afddc37db16c34`
+- Detached worktree: `/project/inniang/sun-eval-baseline-879ef`
+- Dirty-file count: 0
+- Binary SHA-256:
+  `501d150f3b287136ec0ad0a5c3a6520567aed6d3b5131bebe2fd38dbe5078775`
+  — byte-identical to the clean v6 subset baseline.
+- Exact command:
+
+  ```bash
+  SUN_EVAL_BINARY=/project/inniang/sun-eval-baseline-879ef/dist/sun \
+  SUN_EVAL_SOURCE_DIR=/project/inniang/sun-eval-baseline-879ef \
+    ./bench/run-baseline.sh full sun-full-baseline-v1
+  ```
+
+- Dataset size: 89 tasks; 1 running and 88 pending at launch.
+- Started: 2026-07-31 05:58:49 CDT; sole Harbor/model evaluation process.
+- Score / exceptions / telemetry: pending.
+
+### Retained incumbent full run
+
+- Retained production mechanism: Candidate 1 completion evidence contract.
+- Expected binary SHA-256:
+  `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`
+- Start only after the clean full baseline finishes; result pending.
