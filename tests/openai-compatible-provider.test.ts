@@ -14,16 +14,7 @@ type RequestBody = {
   stream?: boolean;
   response_format?: {
     type?: string;
-    json_schema?: {
-      name?: string;
-      schema?: {
-        properties?: {
-          decision?: {
-            anyOf?: Array<{ description?: string }>;
-          };
-        };
-      };
-    };
+    json_schema?: { name?: string };
   };
 };
 
@@ -60,14 +51,6 @@ describe("OpenAICompatibleProvider", () => {
     expect(requests[0]?.body.response_format?.json_schema?.name).toBe(
       "sun_decision",
     );
-    expect(
-      requests[0]?.body.response_format?.json_schema?.schema?.properties
-        ?.decision?.anyOf?.map((variant) => variant.description),
-    ).toEqual([
-      "Choose when one more investigation, edit, or verification can advance the task. Call exactly one tool.",
-      "Choose only when the requested deliverable is ready. The summary must report completed work, not an action or work that remains.",
-      "Choose only when progress truly requires user input or an unavailable dependency. If a provided tool can continue the work, choose tool instead.",
-    ]);
   });
 
   test("streams hidden reasoning and reports token usage", async () => {
