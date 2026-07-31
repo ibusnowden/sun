@@ -459,4 +459,38 @@ one pass. The full per-task classification is recorded under Experiment 0.
   ```
 
 - Started: 2026-07-31 04:53:06 CDT; sole Harbor/model evaluation process
-- Score / task flips / exceptions / decision: pending
+- Finished: 2026-07-31 05:55:35 CDT
+- Wall time: 1h 02m 27s
+- Score: **1/12 = 0.0833**
+- Passes: `prove-plus-comm` only.
+- Gains/losses versus the incumbent: zero gains;
+  `fix-git` regressed 1→0.
+- Exceptions: 6 `NonZeroAgentExitCodeError`; zero `AgentTimeoutError`, API
+  infrastructure exception, retry, or cancellation.
+- Recorded telemetry: 154,680 input and 31,354 output tokens, subject to the
+  same hidden capped-attempt undercount.
+- Mechanism observations:
+  - The descriptions did alter several trajectories. `openssl-selfsigned-cert`
+    created all requested artifacts instead of blocking, `chess-best-move`
+    tried four tools instead of stopping after two, and
+    `cobol-modernization` inspected its source and data instead of stopping on
+    its first decision.
+  - The core terminal-choice behavior did not hold. After its checker failed,
+    `openssl-selfsigned-cert` chose `complete` and claimed it had passed.
+    After image analysis failed, `chess-best-move` chose `complete` to describe
+    that unperformed analysis. `cobol-modernization` chose `complete` while
+    saying it still needed to run the program. Nginx chose `complete` while
+    saying it could not start the service and needed another action.
+  - `fix-git` found and cherry-picked the correct dangling commit, then only
+    read the conflicted file. It falsely claimed it had resolved, staged, and
+    completed the cherry-pick, causing the incumbent pass to regress.
+  - Six tasks ended in length errors. Four double-capped after some inspection;
+    `regex-log` double-capped before its first tool. On
+    `largest-eigenval`, one 4,094-token decision barely produced a valid
+    environment-check action after 326.5 seconds, and the next decision
+    double-capped. The schema text did not solve this independent class.
+- Interpretation: schema-proximal text can nudge GLM-5.2 toward more tool use,
+  but it does not enforce the terminal semantics and introduced a pass
+  regression. The candidate is strictly dominated by the confirmed 2/12
+  incumbent.
+- Decision: **revert**. Retain Candidate 1 only.
