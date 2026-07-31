@@ -573,6 +573,7 @@ alter the task, model request, verifier, or any resource control.
   | 40 | 09:48:18 CDT | 4/40 | 22 | 0 | 663,613 | 103,417 | `fix-git` |
   | 50 | 10:44:55 CDT | 4/50 | 27 | 1 | 790,457 | 130,915 | none |
   | 60 | 12:20:46 CDT | 4/60 | 36 | 1 | 1,092,935 | 174,309 | none |
+  | 70 | 13:33:10 CDT | 5/70 | 42 | 2 | 1,166,534 | 188,509 | `polyglot-c-py` |
 
   The one non-agent error was `qemu-alpine-ssh`: its Singularity task server
   died during environment preparation because the image provided Python 3.9
@@ -643,6 +644,29 @@ alter the task, model request, verifier, or any resource control.
   stopped without a post-write tool call. Candidate 1 should cause that
   validation to occur; because the baseline artifact already passed, record
   this trial as a possible regression as well as a completion-contract test.
+- Task 67, `query-optimize`, wrote an attempted solution, then had two
+  120-second post-edit validation timeouts and one exit-127 check. Its final
+  326.2-second decision exhausted the output cap, so the primary result is
+  reward null / `NonZeroAgentExitCodeError`, not a false completion. The
+  unchanged verifier then ran for about ten more minutes and returned no
+  reward. Classify this as generation failure layered with verifier-side
+  timeout behavior, not a completion-gate target.
+- Task 68, `fix-ocaml-gc`, made two relevant repository inspections and then
+  exited `BLOCKED: No next action chosen`, with no edit and reward 0. This is
+  an action-selection failure rather than an explicit completion. Task 70,
+  `bn-fit-modify`, similarly blocked after discovering missing Python
+  libraries while saying it still needed to install them. Candidate 1 does
+  not directly address either failure.
+- Task 69, `pytorch-model-cli`, is a third clean full-suite Candidate 1 target.
+  It made no tool call and returned `COMPLETE: I'll start by examining the
+  model definition ...`, then exited normally with reward 0.
+- At the frozen 70-task checkpoint, a case-insensitive scan of agent handoffs
+  for explicit future-action words (`need`, `next`, `will`, `let me`, `then`,
+  `remain`, `todo`, or `start`) found 18 normal `COMPLETE` exits. Seventeen
+  scored zero; only `polyglot-c-py` passed. This scan was performed and
+  recorded before the Candidate 1 full run. It is broad trace evidence for
+  the completion-contract hypothesis and also pre-registers the one observed
+  passing trajectory at regression risk.
 
 ### Retained incumbent full run
 
