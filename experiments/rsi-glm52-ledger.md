@@ -374,4 +374,39 @@ one pass. The full per-task classification is recorded under Experiment 0.
   ```
 
 - Started: 2026-07-31 03:46:37 CDT; sole Harbor/model evaluation process
-- Score / task flips / exceptions / decision: pending
+- Finished: 2026-07-31 04:49:42 CDT
+- Wall time: 1h 03m 03s
+- Score: **2/12 = 0.1667**
+- Passes: `fix-git`, `prove-plus-comm` — identical to both incumbent runs.
+- Gains/losses versus the incumbent: zero gains and zero losses.
+- Exceptions: 7 `NonZeroAgentExitCodeError`; zero `AgentTimeoutError`, API
+  infrastructure exception, retry, or cancellation.
+- Recorded telemetry: 172,366 input and 31,222 output tokens, subject to the
+  same hidden capped-attempt undercount.
+- Mechanism observations:
+  - `extract-elf`, `regex-log`, `sparql-university`, and
+    `largest-eigenval` exhausted the original 4,096-token decision and then
+    exhausted the recovery request as well.
+  - Recovery did return usable structured actions during
+    `nginx-request-logging` and `model-extraction-relu-logits`, proving that the
+    production path was exercised. Neither task passed. Nginx continued to 13
+    tool calls and 809.0 seconds of model time before a later double-cap.
+  - Five tasks never exercised the mechanism. Two incumbent passes were
+    preserved; `cobol-modernization` and `chess-best-move` still selected
+    unsupported early completion, while `openssl-selfsigned-cert` still
+    selected an unsupported blocker.
+  - The final `largest-eigenval` trial inspected the implementation and ran its
+    evaluation but made no edit; its capped decision plus capped recovery took
+    163.2 seconds and ended with the normal length-limit error.
+- Interpretation: the recovery hint is understood occasionally, but it does
+  not reliably interrupt GLM-5.2's long reasoning mode. It produced no
+  verifier gain and can extend an ultimately failing trajectory. The
+  falsifiable score criterion was not met.
+- Decision: **revert**. Candidate 1 remains the Stage B incumbent at 2/12.
+  Preserve this commit and result as negative evidence; do not carry the
+  recovery prompt into the next candidate.
+- Next hypothesis: the remaining early exits often contradict the actor prompt
+  while still satisfying the bare structured schema. Put the continue,
+  complete, and blocked semantics next to their corresponding schema variants
+  so the model receives them at the point where it chooses a decision. Test
+  this without changing calls, tokens, tools, or benchmark controls.
