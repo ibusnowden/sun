@@ -614,6 +614,15 @@ alter the task, model request, verifier, or any resource control.
   handling plus inefficient diagnosis, not a provider or Harbor failure; it
   is not a completion-gate target because the baseline did not terminate by
   claiming completion.
+- Task 62, `hf-model-inference`, failed before Sun started:
+  `EnvironmentStartTimeoutError` after the fixed 600-second image-conversion
+  limit, with null agent and verifier results. Harbor moved to task 63 but left
+  the timed-out `singularity pull` alive for at least another 45 seconds,
+  creating unintended overlap. After confirming its PID, parent, command, and
+  finalized failed result, the supervisor sent SIGTERM only to that stale pull;
+  it exited. No retry occurred, the task remains a zero, and the zero-byte
+  Harbor lock file was left untouched. This intervention restored the frozen
+  one-process condition rather than adding resources or selecting a result.
 
 ### Retained incumbent full run
 
