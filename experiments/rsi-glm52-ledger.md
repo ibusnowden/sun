@@ -534,6 +534,15 @@ alter the task, model request, verifier, or any resource control.
   and included unsupported future-work completions on `circuit-fibsqrt`,
   `overfull-hbox`, and `path-tracing`. This is a progress checkpoint, not a
   final score or a basis for early stopping.
+- Active diagnostic trace in task 13, `install-windows-3-11` (2026-07-31
+  07:20–07:22 CDT): after a valid 307.7-second model decision, the baseline
+  issued `pkill -f 'qemu-system.*win311'` inside the same shell command whose
+  command line contained that pattern. The tool exited 143 before the launch.
+  The agent then proved QEMU could start with a narrower test, but repeated the
+  same broad `pkill -f` construction on the next full launch and again exited
+  143. The trial is still active, so this is not a final task classification;
+  it is durable trace evidence for the process-self-kill and repeated-action
+  hypotheses. No Harbor retry or infrastructure exception occurred.
 
 ### Retained incumbent full run
 
