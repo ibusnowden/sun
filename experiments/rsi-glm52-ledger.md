@@ -131,6 +131,12 @@ artifact. This is preliminary evidence for Hypothesis 1 below.
    Retry classification should activate only on Sun's anchored final verdict
    for a real API outage. Any broader matching risks reward distortion and
    will be rejected.
+8. **The streaming fallback is too broad.** The provider currently retries
+   non-streaming after every non-abort streaming exception. If a structured
+   response reaches the output-length limit, this repeats an already-doomed
+   4,096-token request and roughly doubles the failure latency. Restricting
+   fallback to errors that actually show streaming is unsupported should cut
+   this wasted time without changing output budget or task semantics.
 
 ## Experiment 0 — clean capped baseline
 
@@ -151,9 +157,20 @@ artifact. This is preliminary evidence for Hypothesis 1 below.
   ```
 
 - Status: running
-- Score: pending
-- Task flips: pending
-- Exceptions: pending
+- Interim score: 0/3
+- Interim task results:
+  - `overfull-hbox`: 0, normal exit. Premature `complete` after three reads;
+    the summary described the compile command it still needed to run.
+  - `openssl-selfsigned-cert`: 0, `NonZeroAgentExitCodeError`. It created the
+    key, certificate, PEM, and verification file but omitted the requested
+    Python script. The next streamed decision reached 4,096 tokens; broad
+    streaming fallback repeated the request non-streaming, so the failed
+    decision took 325.9 seconds before Sun blocked.
+  - `extract-elf`: 0, normal exit. Premature `complete` after one read; the
+    summary said it still needed to inspect the binary and write the script.
+- Interim telemetry: 18,754 input and 3,497 output tokens recorded by Harbor.
+- Task flips: pending until the full run completes
+- Exceptions: 1 `NonZeroAgentExitCodeError` so far; no agent timeout or API
+  infrastructure exception
 - Decision: pending
 - Next hypothesis if confirmed: Hypothesis 1, premature completion.
-
