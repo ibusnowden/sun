@@ -574,6 +574,14 @@ alter the task, model request, verifier, or any resource control.
   `RuntimeError` with no retry. Treat this as benchmark infrastructure failure,
   not model capability or a harness regression; do not selectively rerun or
   omit it from the 89-task result.
+- Task 51, `sanitize-git-repo` (finished 11:00:33 CDT), produced the first
+  `AgentTimeoutError` of this full run. It spent the fixed 15m38s wall budget
+  on repeated broad secret searches, accumulated 180,682 input and 6,315
+  recorded output tokens, and made no edit. One decision alone took 369.6s
+  with a 47,212-token prompt. Final aggregate: **4/51 = 0.0784**, 27
+  `NonZeroAgentExitCodeError`, 1 `AgentTimeoutError`, 1 environment
+  `RuntimeError`, and zero retry. This directly supports Hypothesis 4's
+  context-growth/repeated-discovery mechanism and is not an API/provider fault.
 
 ### Retained incumbent full run
 
