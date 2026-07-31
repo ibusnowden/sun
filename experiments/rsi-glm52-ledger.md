@@ -404,9 +404,37 @@ one pass. The full per-task classification is recorded under Experiment 0.
   falsifiable score criterion was not met.
 - Decision: **revert**. Candidate 1 remains the Stage B incumbent at 2/12.
   Preserve this commit and result as negative evidence; do not carry the
-  recovery prompt into the next candidate.
+  recovery prompt into the next candidate. Revert commit:
+  `56d693e3a33d382c3587ba397378469dcf00aec8`; typecheck and all 344 tests pass
+  after the revert.
 - Next hypothesis: the remaining early exits often contradict the actor prompt
   while still satisfying the bare structured schema. Put the continue,
   complete, and blocked semantics next to their corresponding schema variants
   so the model receives them at the point where it chooses a decision. Test
   this without changing calls, tokens, tools, or benchmark controls.
+
+## Experiment 3 — schema-proximal decision semantics
+
+- Date: 2026-07-31
+- Hypothesis: GLM-5.2 follows the structured decision shape more reliably than
+  distant prose. Describing `tool`, `complete`, and `blocked` directly on their
+  JSON Schema variants will reduce unsupported terminal decisions without
+  adding a model call or changing any resource budget.
+- Trace evidence: in the incumbent confirmation,
+  `cobol-modernization` chose `complete` while saying it still needed to
+  inspect the inputs; `openssl-selfsigned-cert` chose `blocked` despite naming
+  two available ways to continue; and `chess-best-move` chose `complete` for an
+  inability report. Similar contradictions occurred in the first incumbent
+  run. These decisions satisfy the existing schema because its variants have
+  no descriptions, even though they contradict the actor instructions.
+- Smallest planned change: add concise, general descriptions to the three
+  decision variants. Keep the actor prompt, loop, tools, model calls, token
+  budget, and all evaluation controls unchanged.
+- Synthetic test: inspect the actual `response_format` request received by a
+  local fake Chat Completions server and assert all three descriptions are
+  present in its JSON Schema. Run typecheck and the full unit suite before
+  evaluation.
+- Expected effect: at least one premature terminal decision becomes continued
+  tool use and a verifier pass, with both incumbent passes preserved. More
+  tool use without a score gain is insufficient.
+- Code commit / verification / evaluation: pending
