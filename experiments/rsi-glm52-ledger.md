@@ -527,6 +527,13 @@ alter the task, model request, verifier, or any resource control.
 - Dataset size: 89 tasks; 1 running and 88 pending at launch.
 - Started: 2026-07-31 05:58:49 CDT; sole Harbor/model evaluation process.
 - Score / exceptions / telemetry: pending.
+- Interim checkpoint at 10/89 (2026-07-31 06:54 CDT): **0/10**, 6
+  `NonZeroAgentExitCodeError`, zero infrastructure exception, retry, timeout,
+  or cancellation; 94,889 input and 15,597 recorded output tokens. The six
+  agent errors were length-limit exits. The four normal exits also scored zero
+  and included unsupported future-work completions on `circuit-fibsqrt`,
+  `overfull-hbox`, and `path-tracing`. This is a progress checkpoint, not a
+  final score or a basis for early stopping.
 
 ### Retained incumbent full run
 
