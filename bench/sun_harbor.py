@@ -122,6 +122,7 @@ class Sun(BaseInstalledAgent):
         max_tool_calls: int = 200,
         exec_timeout_sec: int = 86_400,
         model_wait_sec: int = 1_800,
+        model_max_tokens: int = 4_096,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -148,6 +149,12 @@ class Sun(BaseInstalledAgent):
         # A 754B model reloading off disk takes minutes; 30 is generous enough
         # to ride out a SLURM resubmit without stalling a run forever.
         self._model_wait_sec = int(model_wait_sec)
+        # Sun's default is 16384, and generation length is badly skewed: median
+        # ~435 tokens, but a runaway call reaches the cap and spends ~700s of a
+        # 900s task inside one request, leaving room for a single tool call.
+        # At ~27 tok/s, 4096 bounds a call to ~150s. This is the only setting
+        # here with no environment override, so it goes through the config file.
+        self._model_max_tokens = int(model_max_tokens)
         self._resolved_workspace: str = workspace or _FALLBACK_WORKSPACE
         self._instruction: str | None = None
 
@@ -240,6 +247,7 @@ class Sun(BaseInstalledAgent):
     ) -> None:
         self._instruction = instruction
         workspace = await self._resolve_workspace(environment)
+        await self._write_config(environment, workspace)
         await self.exec_as_root(
             environment,
             command=(
@@ -252,6 +260,26 @@ class Sun(BaseInstalledAgent):
             env=self._run_env(),
             cwd=workspace,
             timeout_sec=self._exec_timeout_sec,
+        )
+
+    async def _write_config(self, environment: BaseEnvironment, workspace: str) -> None:
+        """Seed the settings Sun reads only from its config file.
+
+        Not extra pollution: `loadConfig` calls `initializeRepository`
+        unconditionally, so Sun creates `<workspace>/.agent/config.toml` on
+        every run whatever we do. It writes only if the file is missing, so
+        seeding it first simply decides the values instead of taking defaults.
+        Everything else keeps Sun's own defaults, and the model and endpoint
+        still come from the environment, which outranks this file.
+        """
+        config = f"# Written by the Harbor adapter.\nmodel_max_tokens = {self._model_max_tokens}\n"
+        await self.exec_as_root(
+            environment,
+            command=(
+                f"mkdir -p {shlex.quote(workspace)}/.agent && "
+                f"printf '%s' {shlex.quote(config)} "
+                f"> {shlex.quote(workspace)}/.agent/config.toml"
+            ),
         )
 
     async def _resolve_workspace(self, environment: BaseEnvironment) -> str:
@@ -406,6 +434,7 @@ class Sun(BaseInstalledAgent):
                     "model": self.model_name,
                     "base_url": self._base_url,
                     "max_tool_calls": self._max_tool_calls,
+                    "model_max_tokens": self._model_max_tokens,
                     "exec_timeout_sec": self._exec_timeout_sec,
                     "workspace": self._resolved_workspace,
                     "unattended": True,
