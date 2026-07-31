@@ -12,6 +12,8 @@ afterEach(() => {
 
 type RequestBody = {
   stream?: boolean;
+  max_tokens?: number;
+  messages?: Array<{ role?: string; content?: string }>;
   response_format?: {
     type?: string;
     json_schema?: { name?: string };
@@ -103,6 +105,41 @@ describe("OpenAICompatibleProvider", () => {
     expect(streamAttempts).toBe(1);
   });
 
+  test("gives a length-exhausted retry a concise recovery instruction", async () => {
+    const requests: RequestBody[] = [];
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as RequestBody;
+        requests.push(body);
+        return body.stream
+          ? streamedLengthResponse()
+          : Response.json(completion());
+      },
+    });
+    servers.push(server);
+    const provider = await createProvider(server);
+
+    expect(await provider.next(context())).toEqual({
+      kind: "blocked",
+      reason: "Need a test fixture",
+    });
+
+    expect(requests).toHaveLength(2);
+    expect(requests[0]?.stream).toBeTrue();
+    expect(requests[1]?.stream).toBeFalse();
+    expect(requests[1]?.max_tokens).toBe(requests[0]?.max_tokens);
+    expect(requests[1]?.messages).toHaveLength(
+      (requests[0]?.messages?.length ?? 0) + 1,
+    );
+    expect(requests[1]?.messages?.at(-1)?.content).toContain(
+      "previous decision reached the output limit",
+    );
+    expect(requests[1]?.messages?.at(-1)?.content).toContain(
+      "single next tool action",
+    );
+  });
+
   test("an aborted signal cancels without retrying", async () => {
     const server = Bun.serve({
       port: 0,
@@ -192,6 +229,38 @@ function streamedResponse(): Response {
         model: "glm-5.2",
         choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
         usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+      })}\n\n`,
+      "data: [DONE]\n\n",
+    ].join(""),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+}
+
+function streamedLengthResponse(): Response {
+  return new Response(
+    [
+      `data: ${JSON.stringify({
+        id: "chatcmpl-length",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "glm-5.2",
+        choices: [
+          {
+            index: 0,
+            delta: {
+              role: "assistant",
+              reasoning_content: "analysis that consumed the budget",
+            },
+            finish_reason: null,
+          },
+        ],
+      })}\n\n`,
+      `data: ${JSON.stringify({
+        id: "chatcmpl-length",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "glm-5.2",
+        choices: [{ index: 0, delta: {}, finish_reason: "length" }],
       })}\n\n`,
       "data: [DONE]\n\n",
     ].join(""),
