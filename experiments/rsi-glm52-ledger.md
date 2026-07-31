@@ -363,4 +363,15 @@ one pass. The full per-task classification is recorded under Experiment 0.
   The new integration fixture streams `finish_reason: length`, proves exactly
   one non-stream retry occurs, proves its `max_tokens` is unchanged, and checks
   that only that retry receives the concise next-action instruction.
-- Eval / score / decision: pending
+- Evaluation source commit:
+  `2a0def60be6685a937ebb45b5fdd0ee2a3fb8fe9` (dirty-file count 0)
+- Binary SHA-256:
+  `d9638d15752186982e520bc0d321c35a7e371643985e60accb1272e7b38530c0`
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi2
+  ```
+
+- Started: 2026-07-31 03:46:37 CDT; sole Harbor/model evaluation process
+- Score / task flips / exceptions / decision: pending
