@@ -790,3 +790,19 @@ alter the task, model request, verifier, or any resource control.
   Aggregate became **3/16**, versus **2/16** for the exact same matched task
   set. This is the first clean reward evidence for the completion-contract
   mechanism, not a post-hoc or selectively rerun gain.
+- Exact matched checkpoint at 20/89 (2026-08-01 02:41:05 CDT): Candidate 1
+  **3/20 versus baseline 2/20**, with one gain
+  (`openssl-selfsigned-cert`), zero losses, and zero retries. Candidate token
+  use was 808,443 input / 89,001 output versus baseline 469,943 / 55,628 for
+  the identical task set (1.72x / 1.60x). Candidate exceptions were 13
+  `NonZeroAgentExitCodeError`, 1 `MemoryLimitExceededError`, and 6 normal
+  exits; one reward was null. The gain is real at this checkpoint, but the
+  efficiency regression is also real and must be included in the final
+  decision.
+- Two later baseline targets show inconsistent prompt adherence:
+  `crack-7z-hash` returned `COMPLETE: Continuing ...`, and
+  `feal-linear-cryptanalysis` returned `COMPLETE` while saying it still needed
+  to inspect data and build the attack. Both remained normal-exit zeros.
+  `polyglot-rust-c` and `cancel-async-tasks` then remained baseline-equivalent
+  zeros through first-decision output-cap failures. This supports evaluating a
+  hard harness-side completion gate separately after the prompt-only full run.
