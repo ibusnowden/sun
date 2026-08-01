@@ -908,3 +908,51 @@ alter the task, model request, verifier, or any resource control.
   clean at launch; Harbor started one trial with 88 pending and zero retries.
 - Status: running. This is a complete independent run, not a selective rerun
   of either gains or failures.
+
+## Experiment 2 — harness-side unfinished-completion gate (prepared)
+
+- Date: 2026-08-01
+- Hypothesis: Candidate 1's prompt reduces but cannot prevent explicit
+  future-action completion. If the agent loop rejects a `complete` summary
+  that says the agent itself still has work and gives one corrective turn,
+  those false normal exits will become useful actions without an unbounded
+  retry loop. The falsifiable primary measure is the frozen future-action
+  signature; the secondary measure is reward, with the baseline
+  `polyglot-c-py` pass pre-registered as a regression control.
+- Trace evidence: the first Candidate 1 full run still had 12 strict
+  future-action `COMPLETE` zeros. Examples include “I need to read the
+  remaining source files”, “Need to analyze”, and “Next I need to inspect”.
+  The prompt was present in every request, so these are direct enforcement
+  failures rather than missing instructions.
+- Smallest general change: recognize only explicit first-person unfinished
+  language (`I/we need to`, first-person future tense, `let me`, `next step`,
+  subjectless `Need to`, `Continuing`, and explicit `not ... yet`). On the
+  first match, emit a visible `completion_rejected` runtime/history event and
+  ask for a relevant tool or a concrete `blocked` decision. A second match
+  ends blocked, preventing a model-only retry loop. Do not infer task
+  completion from benchmark names, files, verifier state, or expected output.
+- Safety boundaries: plan-mode handoffs are exempt because a plan necessarily
+  describes future work. Active recursive goals with verdict `continue` are
+  exempt because they finish one turn while explicitly preserving later work.
+  Ordinary outcome text such as “The next release is Tuesday” is not matched.
+- Code commit: `5c43d9bc61196072663aa2c2a09bb53b746b8af4`
+- Synthetic tests:
+
+  ```text
+  bun test tests/completion-guard.test.ts  # 4 pass, 0 fail
+  bun run typecheck                        # pass
+  bun run check                            # 348 pass, 0 fail
+  ```
+
+  The first parallel full-suite attempt had four timing-only failures in
+  pre-existing process/publish timeout tests and left two newly created
+  CPU-spin fixtures alive. After identifying and stopping only those two
+  recent test process groups, the three affected files passed sequentially
+  (7 + 9 + 10 tests), then the normal full command passed all 348 tests. An
+  older pre-existing fixture process was deliberately left untouched.
+- Evaluation isolation/status: **prepared, not built or evaluated**. Candidate
+  1 confirmation recorded clean source commit `32e7618` before this change and
+  continues to use binary SHA-256 `5c7e3909...0946`; that binary hash remained
+  unchanged after this commit. Experiment 2 will not enter a benchmark run
+  until Candidate 1 confirmation decides whether the prompt is retained or
+  reverted, so the causal axes remain separate.
