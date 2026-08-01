@@ -815,3 +815,22 @@ alter the task, model request, verifier, or any resource control.
   point the matched task score was tied, with one gain and one loss. This is a
   genuine regression and must not be hidden by reporting only the pre-loss
   20-task checkpoint.
+- Exact matched checkpoint at 30/89 (2026-08-01 03:45:45 CDT): Candidate 1
+  **3/30 versus baseline 3/30**, with the same one gain
+  (`openssl-selfsigned-cert`) and one loss (`git-leak-recovery`), and zero
+  retries. Candidate token use was 943,576 input / 114,885 output versus
+  baseline 533,796 / 76,680 for the identical task set (1.77x / 1.50x).
+  Candidate exceptions were 20 `NonZeroAgentExitCodeError`, 1
+  `MemoryLimitExceededError`, and 9 normal exits, versus 15 nonzero agent
+  exits and 15 normal exits in baseline. The prompt-only mechanism is thus
+  score-neutral and substantially less efficient through this checkpoint.
+- Tasks 29–30 further isolate the remaining completion-control problem.
+  `custom-memory-heap-crash` read only `main.cpp` and then exited normally with
+  `COMPLETE: I need to read the remaining source files to diagnose the crash.`
+  This is an unambiguous runtime violation of the new prompt contract.
+  `build-cython-ext` did continue past its initial inspection and attempted a
+  build, but after a malformed verification command it returned `BLOCKED`
+  while saying it needed to diagnose and fix the project. It used 53,606 input
+  and 3,932 output tokens and remained a zero. These traces support testing a
+  narrow harness-side rejection of future-action completion decisions as a
+  separate candidate; they do not support retaining Candidate 1 yet.
