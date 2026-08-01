@@ -885,3 +885,26 @@ alter the task, model request, verifier, or any resource control.
   confirmation before retaining or reverting it. If it does not reproduce,
   replace the prompt-only change with a narrow harness-side completion
   validator rather than stacking that validator on an unconfirmed incumbent.
+
+### Candidate 1 full confirmation 1
+
+- Launched: 2026-08-01 11:53:43 CDT
+- Evaluation source commit:
+  `32e7618293e636657515d7615dd2839bf4d49ffc` (production mechanism remains
+  commit `10e2b412080b53b3ee9e6a2169ea5ba67fe5ee4e`; later commits are ledger
+  only)
+- Binary SHA-256:
+  `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh full sun-full-rsi1-confirm1
+  ```
+
+- Frozen controls are unchanged from baseline and the first candidate full
+  run: all 89 tasks, GLM-5.2, 4,096 output cap, 262,144 context, 200 tool
+  calls, 120-second commands, concurrency 1, attempts 1, timeout multiplier
+  1.0, and only the four pinned API-infrastructure retry classes. Source was
+  clean at launch; Harbor started one trial with 88 pending and zero retries.
+- Status: running. This is a complete independent run, not a selective rerun
+  of either gains or failures.
