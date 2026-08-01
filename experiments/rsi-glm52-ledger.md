@@ -834,3 +834,54 @@ alter the task, model request, verifier, or any resource control.
   and 3,932 output tokens and remained a zero. These traces support testing a
   narrow harness-side rejection of future-action completion decisions as a
   separate candidate; they do not support retaining Candidate 1 yet.
+- Candidate 1 full run finished 2026-08-01 10:15:05 CDT with **6/89 =
+  0.06742**, versus the clean baseline **5/89 = 0.05618**. No task was
+  omitted or rerun and Harbor made zero retries. Trial wall time was 10h16m05s
+  versus baseline 9h24m37s. Candidate token use was 2,177,490 input / 284,373
+  output versus 1,509,375 / 235,036 (1.443x / 1.210x), so the small score gain
+  came with a material efficiency regression.
+- Exact matched checkpoints after task 30:
+
+  | Completed | Baseline | Candidate 1 | Candidate input/output |
+  | ---: | ---: | ---: | ---: |
+  | 40 | 4 | 4 | 1,164,243 / 164,204 |
+  | 50 | 4 | 4 | 1,312,393 / 181,355 |
+  | 60 | 4 | 4 | 1,631,844 / 206,755 |
+  | 70 | 5 | 4 | 1,703,534 / 225,521 |
+  | 80 | 5 | 6 | 1,896,287 / 239,944 |
+  | 89 | 5 | 6 | 2,177,490 / 284,373 |
+
+- Full task flips were four gains and three losses:
+
+  | Task | Baseline | Candidate 1 | Interpretation |
+  | --- | ---: | ---: | --- |
+  | `openssl-selfsigned-cert` | 0 | 1 | Causal target: continued, created the missing script, and verified all artifacts. |
+  | `prove-plus-comm` | 0 | 1 | Causal target: wrote the proof, observed a failed `coqc`, repaired it, then passed `coqc`. |
+  | `sqlite-db-truncate` | 0 | 1 | Useful but likely sampling variance: baseline capped during analysis; candidate manually recovered all rows. |
+  | `fix-code-vulnerability` | 0 | 1 | Causal target: baseline promised future analysis; candidate continued, fixed CWE-93, and passed 367 tests. |
+  | `git-leak-recovery` | 1 | 0 | Malformed quoted Bash command exited 2; candidate ignored the contract and returned `COMPLETE: ...`. |
+  | `fix-git` | 1 | 0 | Cherry-pick remained conflicted, but a `; echo; git status` command masked the failure with exit 0; candidate falsely completed. |
+  | `polyglot-c-py` | 1 | 0 | First model decision exhausted the 4,096-token cap; no tool ran and streaming usage was not recorded. |
+
+  The three causal gains support the hypothesis, while the SQLite gain and
+  Polyglot loss demonstrate substantial sampling variance. The two Git losses
+  demonstrate that prompt adherence is not a harness invariant.
+- Applying the frozen baseline future-action matcher to the final first line
+  of normal `COMPLETE` handoffs found **12/12 zero-scoring Candidate 1
+  violations**, versus baseline **22 matches: 21 zeros and one pass**. Thus
+  the prompt reduced this failure signature but did not eliminate it. Examples
+  include `custom-memory-heap-crash`, `modernize-scientific-stack`,
+  `mteb-retrieve`, and `video-processing`.
+- Candidate exceptions: 55 `NonZeroAgentExitCodeError`, 3
+  `AgentTimeoutError`, 1 `MemoryLimitExceededError`, 2 environment
+  `RuntimeError`, and 28 normal exits. Baseline had 51 nonzero agent exits, 2
+  agent timeouts, 1 environment-start timeout, 2 runtime errors, and 33 normal
+  exits. Both runs had five null rewards. These totals include all
+  infrastructure failures as zeros.
+- Interpretation/decision: **promising, not promoted**. The full score is one
+  task higher and three gains directly match the pre-registered mechanism,
+  but a single 6-versus-5 run with seven flips and worse efficiency is not a
+  reproducible improvement. Keep the code unchanged and run an identical full
+  confirmation before retaining or reverting it. If it does not reproduce,
+  replace the prompt-only change with a narrow harness-side completion
+  validator rather than stacking that validator on an unconfirmed incumbent.
