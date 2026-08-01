@@ -806,3 +806,12 @@ alter the task, model request, verifier, or any resource control.
   `polyglot-rust-c` and `cancel-async-tasks` then remained baseline-equivalent
   zeros through first-decision output-cap failures. This supports evaluating a
   hard harness-side completion gate separately after the prompt-only full run.
+- First confirmed regression at 23/89: `git-leak-recovery` changed **baseline
+  pass → Candidate 1 zero**, exactly offsetting the earlier gain in the matched
+  aggregate. Candidate correctly found the dangling secret blob, but the bash
+  command intended to write `/app/secret.txt` contained an unterminated quote
+  and exited 2. It then ignored the completion contract and returned only
+  `COMPLETE: ...`; no secret file existed, so the normal exit scored 0. At this
+  point the matched task score was tied, with one gain and one loss. This is a
+  genuine regression and must not be hidden by reporting only the pre-loss
+  20-task checkpoint.
