@@ -70,7 +70,13 @@ export interface RepositoryObservation {
 }
 
 export interface AgentEvent {
-  type: "user" | "assistant" | "tool_call" | "tool_result" | "steering";
+  type:
+    | "user"
+    | "assistant"
+    | "tool_call"
+    | "tool_result"
+    | "steering"
+    | "completion_rejected";
   content: unknown;
 }
 
@@ -128,6 +134,7 @@ export type RuntimeEvent =
   | { type: "tool_end"; call: ToolCall; result: ToolResult }
   | { type: "diff"; files: string[]; patch: string }
   | { type: "approval"; action: string; reason: string }
+  | { type: "completion_rejected"; reason: string }
   | { type: "interrupted"; reason: string };
 
 export type EventSink = (event: RuntimeEvent) => void | Promise<void>;

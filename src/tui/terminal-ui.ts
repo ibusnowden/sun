@@ -536,6 +536,9 @@ export class TerminalUI implements ApprovalHandler {
         break;
       case "approval":
         break;
+      case "completion_rejected":
+        this.#write([...renderNote(event.reason, width), ""]);
+        break;
       case "interrupted":
         this.#wasInterrupted = true;
         break;

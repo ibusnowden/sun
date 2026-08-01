@@ -18,13 +18,17 @@ import {
 } from "../repository/inspect.ts";
 import { ToolRegistry } from "../tools/registry.ts";
 import { describePlan, type PublishPlan } from "../tools/publish.ts";
+import { unfinishedCompletion } from "./completion.ts";
 import { planRefusal } from "./plan.ts";
+
+const MAX_INCOMPLETE_COMPLETION_RETRIES = 1;
 
 /** Sun's complete agent loop: decide, run one tool, feed the result back. */
 export class Agent {
   readonly #events: AgentEvent[];
   readonly #tools: ToolRegistry;
   #toolCalls = 0;
+  #incompleteCompletionRetries = 0;
 
   private constructor(
     readonly config: SunConfig,
@@ -94,6 +98,34 @@ export class Agent {
           return await this.#finish("blocked", "Interrupted by the user", baseline);
         }
         if (decision.kind === "complete") {
+          const unfinished =
+            this.mode === "work" && decision.goal !== "continue"
+              ? unfinishedCompletion(decision.summary)
+              : null;
+          if (unfinished) {
+            if (
+              this.#incompleteCompletionRetries >=
+              MAX_INCOMPLETE_COMPLETION_RETRIES
+            ) {
+              return await this.#finish(
+                "blocked",
+                "Stopped after repeated completion decisions that described unfinished work",
+                baseline,
+                decision.goal ?? null,
+              );
+            }
+            this.#incompleteCompletionRetries += 1;
+            const reason = `Completion was not accepted because it says work remains (${JSON.stringify(unfinished)}). Continue with the relevant tool, or choose blocked with a concrete reason if progress is impossible.`;
+            await this.sink({ type: "completion_rejected", reason });
+            this.#events.push({
+              type: "completion_rejected",
+              content: {
+                summary: decision.summary,
+                reason,
+              },
+            });
+            continue;
+          }
           return await this.#finish(
             "complete",
             decision.summary,

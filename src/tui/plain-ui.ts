@@ -52,6 +52,11 @@ export class PlainUI implements ApprovalHandler {
       case "approval":
         console.log(sanitizeTerminalText(`[approval] ${event.action}`));
         break;
+      case "completion_rejected":
+        console.log(
+          sanitizeTerminalText(`[completion] rejected: ${event.reason}`),
+        );
+        break;
       case "interrupted":
         console.log(sanitizeTerminalText(`[interrupted] ${event.reason}`));
         break;
