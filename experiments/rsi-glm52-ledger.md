@@ -935,7 +935,7 @@ alter the task, model request, verifier, or any resource control.
   describes future work. Active recursive goals with verdict `continue` are
   exempt because they finish one turn while explicitly preserving later work.
   Ordinary outcome text such as “The next release is Tuesday” is not matched.
-- Code commit: `5c43d9bc61196072663aa2c2a09bb53b746b8af4`
+- Code commit: `5c43d9bcf6711b6dccc02d28d693681831dd8970`
 - Synthetic tests:
 
   ```text
