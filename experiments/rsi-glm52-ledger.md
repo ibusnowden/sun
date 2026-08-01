@@ -781,3 +781,12 @@ alter the task, model request, verifier, or any resource control.
   `make -j"$(nproc)"` under the unchanged benchmark memory limit and ended
   `MemoryLimitExceededError`. Keep the null reward and do not increase memory,
   concurrency, timeout, or rerun the task.
+- First full-suite reward flip at 16/89: `openssl-selfsigned-cert` changed
+  **baseline 0 → Candidate 1 pass**. This was pre-registered from the clean
+  baseline, which had returned `COMPLETE` while saying it still needed to
+  create `/app/check_cert.py`. Candidate 1 instead created the certificate,
+  key, combined PEM, verification text, and executable check script; it then
+  ran the script and OpenSSL verification successfully before completing.
+  Aggregate became **3/16**, versus **2/16** for the exact same matched task
+  set. This is the first clean reward evidence for the completion-contract
+  mechanism, not a post-hoc or selectively rerun gain.
