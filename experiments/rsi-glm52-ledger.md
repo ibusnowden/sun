@@ -575,6 +575,7 @@ alter the task, model request, verifier, or any resource control.
   | 60 | 12:20:46 CDT | 4/60 | 36 | 1 | 1,092,935 | 174,309 | none |
   | 70 | 13:33:10 CDT | 5/70 | 42 | 2 | 1,166,534 | 188,509 | `polyglot-c-py` |
   | 80 | 14:12:37 CDT | 5/80 | 48 | 2 | 1,234,742 | 197,281 | none |
+  | 89 | 15:23:30 CDT | 5/89 | 53 | 3 | 1,509,375 | 235,036 | none |
 
   The one non-agent error was `qemu-alpine-ssh`: its Singularity task server
   died during environment preparation because the image provided Python 3.9
@@ -700,6 +701,44 @@ alter the task, model request, verifier, or any resource control.
   `password-recovery` ellipsis and `modernize-scientific-stack` “Now I'll
   create” handoffs are recorded separately rather than retroactively widening
   the count.
+- Task 81, `financial-document-processor`, made one failed OCR/PDF environment
+  probe and then returned `COMPLETE` saying only that it had started probing;
+  it produced no requested result and scored 0. This is another evidence-free
+  Candidate 1 target outside the strict future-word count. Task 82,
+  `mteb-retrieve`, successfully ran the requested embedding retrieval and had
+  its answer in context, but its final 170.5-second decision hit the output
+  cap before submission. Classify the latter as correct work with failed
+  completion submission due to generation length, not false completion.
+- Task 83, `large-scale-text-editing`, made one valid input inspection and then
+  exhausted the output cap after 321.8 seconds without editing. Task 84,
+  `code-from-image`, successfully built a fallback image renderer, then
+  returned `COMPLETE` while saying it still needed to re-render the image;
+  that normal zero is an additional direct Candidate 1 target.
+- Task 85, `portfolio-optimization`, is also a direct target: it read two of
+  the required files, then returned `COMPLETE` saying it next needed to read
+  the remaining files before implementing. It scored 0 with no exception.
+  The unchanged frozen future-action scan therefore finishes at 22 explicit
+  `COMPLETE` exits: 21 zeros and the one passing `polyglot-c-py` control.
+- Task 86, `path-tracing-reverse`, created `image.ppm` and performed extensive
+  reverse engineering, but a 453.4-second final decision hit the output cap;
+  reward 0 / `NonZeroAgentExitCodeError`. Task 87,
+  `llm-inference-batching-scheduler`, inspected the inputs and baseline, then
+  capped after 362.8 seconds with no edit. Task 89,
+  `configure-git-webserver`, reached a successful end-to-end push/deploy check
+  but its final 328.8-second decision capped; it also scored 0. These are
+  generation-length failures rather than false-completion exits.
+- Task 88, `qemu-startup`, failed before Sun ran because its task server died;
+  Harbor recorded `RuntimeError`, null reward, and no agent log. Keep it as a
+  zero and classify it as environment infrastructure, with no selective rerun.
+- **Final clean full baseline (89/89): 5/89 = 0.05618.** Trial time was
+  2026-07-31 05:58:54–15:23:30 CDT (9h24m37s). The five passes were
+  `log-summary-date-ranges`, `vulnerable-secret`, `git-leak-recovery`,
+  `fix-git`, and `polyglot-c-py`. Error taxonomy: 51
+  `NonZeroAgentExitCodeError`, 2 `AgentTimeoutError`, 2 environment
+  `RuntimeError`, and 1 `EnvironmentStartTimeoutError`; 33 trials had no
+  exception, and five total rewards were null. Token totals were 1,509,375
+  input and 235,036 output. Harbor made zero retries. No trial was omitted,
+  selectively rerun, or reclassified as a success.
 
 ### Retained incumbent full run
 
