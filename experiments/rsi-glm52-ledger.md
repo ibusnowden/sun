@@ -754,3 +754,30 @@ alter the task, model request, verifier, or any resource control.
   are identical: dataset, model endpoint, 4,096 output cap, context, tool and
   command limits, concurrency 1, attempts 1, timeout multiplier 1.0, and
   infrastructure-only retry policy. Result pending.
+- First matched checkpoint, 10/89 (2026-08-01 01:39:41 CDT): **0/10**,
+  identical reward to the same ten baseline tasks (**0/10**), with zero
+  retries. Candidate exceptions were 8 `NonZeroAgentExitCodeError`, 1
+  `MemoryLimitExceededError`, and 1 normal exit; one reward was null. Candidate
+  token use was 615,646 input / 56,285 output versus 94,889 / 15,597 for the
+  exact same baseline task set (6.49x input and 3.61x output), with no reward
+  gain.
+- The completion contract had clear causal behavioral effects without reward
+  conversion. On `circuit-fibsqrt`, `build-pov-ray`, `overfull-hbox`, and
+  `path-tracing`, Candidate 1 issued the reads, builds, or reverse-engineering
+  actions that baseline had described as future work in `COMPLETE`. All four
+  still scored zero after later output-cap failures (168.3s, 197.5s, 327.6s,
+  and 231.7s final capped decisions respectively). `build-pov-ray` also spent
+  24m40s cycling through source mirrors, and `path-tracing` accumulated a
+  36,706-token prompt from disassembly before failing. This is evidence that
+  honest continuation alone exposes, but does not solve, repeated discovery,
+  context growth, and generation-length failures.
+- The prompt is not a hard invariant: `video-processing` still returned
+  `COMPLETE: Need to analyze the example video content ...` after one
+  inspection and scored 0. Enforcing evidence in harness code remains a
+  distinct future hypothesis if this prompt-only candidate does not improve
+  the full score.
+- `compile-compcert` recovered from an invalid source URL, configured an
+  external Coq-compatible Flocq, and reached a real rebuild, but ran
+  `make -j"$(nproc)"` under the unchanged benchmark memory limit and ended
+  `MemoryLimitExceededError`. Keep the null reward and do not increase memory,
+  concurrency, timeout, or rerun the task.
