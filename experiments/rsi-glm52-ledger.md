@@ -743,6 +743,14 @@ alter the task, model request, verifier, or any resource control.
 ### Retained incumbent full run
 
 - Retained production mechanism: Candidate 1 completion evidence contract.
+- Evaluation source commit:
+  `b52b8ff74e825cd5180bda1fcdfa2c99b686afb1` (Candidate 1 production code
+  plus ledger-only commits; production mechanism remains commit `10e2b41`).
 - Expected binary SHA-256:
   `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`
-- Start only after the clean full baseline finishes; result pending.
+- Exact command: `./bench/run-baseline.sh full sun-full-rsi1-v1`
+- Launched 2026-07-31 23:58 CDT only after the clean full baseline reached
+  89/89 and all baseline Harbor/container processes exited. Frozen controls
+  are identical: dataset, model endpoint, 4,096 output cap, context, tool and
+  command limits, concurrency 1, attempts 1, timeout multiplier 1.0, and
+  infrastructure-only retry policy. Result pending.
