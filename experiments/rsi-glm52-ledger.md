@@ -977,3 +977,44 @@ alter the task, model request, verifier, or any resource control.
   retry policy; no task was selectively rerun. The confirmation remains live
   with 20 tasks pending, so this is evidence of a stronger interim result,
   not yet a final Candidate 1 promotion.
+
+### Candidate 1 full confirmation 1 result
+
+- Finished: 2026-08-01 22:57:01 CDT (UTC `2026-08-02T03:57:01Z`)
+- Exact command: `./bench/run-baseline.sh full sun-full-rsi1-confirm1`
+- Binary SHA-256 remained
+  `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`.
+- Score: **11/89 = 0.12360**, versus clean baseline **5/89 = 0.05618**.
+  This is seven gains and one loss:
+
+  | Task | Baseline | Confirmation 1 |
+  | --- | ---: | ---: |
+  | `log-summary-date-ranges` | 1 | 0 |
+  | `constraints-scheduling` | 0 | 1 |
+  | `prove-plus-comm` | 0 | 1 |
+  | `kv-store-grpc` | 0 | 1 |
+  | `sqlite-with-gcov` | 0 | 1 |
+  | `count-dataset-tokens` | 0 | 1 |
+  | `mteb-retrieve` | 0 | 1 |
+  | `code-from-image` | 0 | 1 |
+
+- The causal completion signature replicated strongly: the frozen first-line
+  future-action matcher found **7 normal `COMPLETE` matches (6 zeros, 1
+  pass)**, versus baseline **22 matches (21 zeros, 1 pass)**. Candidate 1's
+  prompt therefore reduced—but did not eliminate—false completion. The
+  remaining seven are direct targets for the prepared harness gate.
+- Confirmation totals: 2,351,534 input / 309,625 output tokens, 11h03m15s
+  wall time, 2 infrastructure retries, 1 `AgentTimeoutError`, 61
+  `NonZeroAgentExitCodeError`, 2 environment `RuntimeError`s, and 25 normal
+  exits. There were 3 null rewards. Relative to baseline this is 1.558x input,
+  1.317x output, and 1.175x wall time; the resource settings themselves were
+  unchanged.
+- Interpretation: **strongly promising and replicated, but awaiting one more
+  confirmation for promotion**. The score gain is not a single lucky task and
+  the mechanism's trace signature replicated. Efficiency remains worse, so
+  report both quality and cost. Do not build Candidate 2 into `dist/sun` yet.
+- Next: run `sun-full-rsi1-confirm2` with the identical binary and frozen
+  controls. If it also beats 5/89 without a resource change, promote the
+  prompt contract as the incumbent and evaluate the already-tested
+  harness-side completion gate as Experiment 2 on the fixed diagnostic subset
+  before any new full run.
