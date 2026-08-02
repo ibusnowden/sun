@@ -1018,3 +1018,14 @@ alter the task, model request, verifier, or any resource control.
   prompt contract as the incumbent and evaluate the already-tested
   harness-side completion gate as Experiment 2 on the fixed diagnostic subset
   before any new full run.
+
+### Candidate 1 full confirmation 2
+
+- Launched: 2026-08-02 (metadata timestamp recorded by the runner)
+- Exact command: `./bench/run-baseline.sh full sun-full-rsi1-confirm2`
+- Binary SHA-256:
+  `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`
+- The 89-task dataset, model endpoint, output/context budgets, tool and
+  command limits, concurrency, attempts, timeout multiplier, and
+  infrastructure-only retry classes are identical to baseline and both prior
+  Candidate 1 runs. Status: running; result pending.
