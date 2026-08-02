@@ -956,3 +956,24 @@ alter the task, model request, verifier, or any resource control.
   unchanged after this commit. Experiment 2 will not enter a benchmark run
   until Candidate 1 confirmation decides whether the prompt is retained or
   reverted, so the causal axes remain separate.
+
+### Candidate 1 confirmation checkpoint at 68/89
+
+- Exact matched prefix checkpoint: **9/68 versus baseline 5/68**. Candidate
+  1 confirmation had five gains and one loss so far:
+
+  | Task | Baseline | Confirmation |
+  | --- | ---: | ---: |
+  | `log-summary-date-ranges` | 1 | 0 |
+  | `constraints-scheduling` | 0 | 1 |
+  | `prove-plus-comm` | 0 | 1 |
+  | `kv-store-grpc` | 0 | 1 |
+  | `sqlite-with-gcov` | 0 | 1 |
+  | `count-dataset-tokens` | 0 | 1 |
+
+- Confirmation token use through this prefix was 1,703,974 input / 218,345
+  output versus baseline 1,156,997 / 186,911 (1.473x / 1.168x). Harbor has
+  recorded two retries, both subject to the unchanged API-infrastructure-only
+  retry policy; no task was selectively rerun. The confirmation remains live
+  with 20 tasks pending, so this is evidence of a stronger interim result,
+  not yet a final Candidate 1 promotion.
