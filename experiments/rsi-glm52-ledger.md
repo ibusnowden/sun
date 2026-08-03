@@ -1090,3 +1090,34 @@ alter the task, model request, verifier, or any resource control.
   address the dominant length-limit path or separately test a carefully bounded
   extension for implicit future-action summaries; do not combine both changes
   without a new fixed-subset evaluation.
+
+## Experiment 3 — bounded implicit future-action matcher
+
+- Date: 2026-08-03
+- Hypothesis: extend the gate only for the observed implicit phrase
+  “and will now inspect ...”, while preserving ordinary future outcomes and
+  leaving the known-negative length-recovery path unchanged.
+- Code commit: `98129b187fa71585b247bb8865c650f7111965b3`.
+- Synthetic verification before evaluation: `bun run check` — 348 pass, 0
+  fail; the new matcher and its ordinary-future negative case both passed.
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi5
+  ```
+
+- Evaluation source commit: `98129b187fa71585b247bb8865c650f7111965b3`
+- Binary SHA-256: `f48e90af7417cda58c30c18d5ba7d000a52e40a9771236586f62d6bdd94b0e1c`
+- Finished: 2026-08-03 15:15:19 CDT; 1h15m31s wall time.
+- Score: **2/12 = 0.1667**, with passes `fix-git` and `prove-plus-comm`.
+  There were 111,409 input / 27,093 output tokens, nine
+  `NonZeroAgentExitCodeError`s, and no retries.
+- Mechanism result: zero `completion_rejected` events. The exact implicit
+  phrase did not occur in this sample, so the extension had no causal exposure;
+  the run reproduced the same dominant length-limit failures and no verifier
+  gain. `fix-git` remained a pass, but that is sampling variation rather than
+  evidence for the matcher.
+- Decision: **revert the exploratory matcher** and retain only the tested
+  first-person guard. Do not spend another full run on an unexercised phrase;
+  any future matcher expansion needs a trace-driven synthetic corpus or a
+  broader pre-registered language class first.

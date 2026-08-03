@@ -28,18 +28,10 @@ describe("completion guard", () => {
       "We’ll",
     );
     expect(
-      unfinishedCompletion(
-        "Analyzed the source and will now inspect the input files.",
-      ),
-    ).toBe("and will now inspect");
-    expect(
       unfinishedCompletion("I have not run the focused check yet."),
     ).toBe("have not run the focused check yet");
     expect(
       unfinishedCompletion("The next release is Tuesday; no work remains."),
-    ).toBeNull();
-    expect(
-      unfinishedCompletion("The process will now exit successfully."),
     ).toBeNull();
     expect(
       unfinishedCompletion("Implemented the change and passed all tests."),

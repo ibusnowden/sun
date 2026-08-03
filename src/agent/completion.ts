@@ -4,7 +4,6 @@ const UNFINISHED_WORK = [
   /\blet me\b/i,
   /\b(?:my|our|the)\s+next\s+(?:step|action)\b/i,
   /\bnext\s+(?:i|we)\s+(?:need to|will|['’]ll)\b/i,
-  /\b(?:and\s+)?will\s+now\s+(?:inspect|read|run|check|write|create|update|test|verify|continue|look|review|examine|investigate|implement|fix|start|try)\b/i,
   /(?:^|[.!?:]\s+)need to\b/i,
   /^\s*continuing\b/i,
   /\b(?:have|has)\s+not\s+[^.!?\n]{0,80}\byet\b/i,
