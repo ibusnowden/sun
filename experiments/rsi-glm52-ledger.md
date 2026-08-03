@@ -1027,5 +1027,66 @@ alter the task, model request, verifier, or any resource control.
   `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`
 - The 89-task dataset, model endpoint, output/context budgets, tool and
   command limits, concurrency, attempts, timeout multiplier, and
-  infrastructure-only retry classes are identical to baseline and both prior
-  Candidate 1 runs. Status: running; result pending.
+  infrastructure-only retry classes were identical to baseline and both prior
+  Candidate 1 runs.
+
+### Candidate 1 full confirmation 2 result
+
+- Finished: 2026-08-02 10:50:55 CDT
+- Exact command: `./bench/run-baseline.sh full sun-full-rsi1-confirm2`
+- Evaluation source commit: `51c914fde44218dc75f607226387e026487b5763`
+- Binary SHA-256 remained
+  `5c7e39094e6fc5605d59fc9c11c30df31ce2893d2d336315c008652defcb0946`.
+- Score: **7/89 = 0.07865**, versus clean baseline **5/89 = 0.05618**.
+  Passes were `log-summary-date-ranges`, `vulnerable-secret`,
+  `git-leak-recovery`, `constraints-scheduling`, `fix-git`,
+  `prove-plus-comm`, and `polyglot-c-py`.
+- Totals: 1,799,632 input / 294,466 output tokens; 10h34m44s wall time;
+  64 errored trials, zero retries. The resource controls and model endpoint
+  remained identical to baseline and confirmation 1.
+- Interpretation: the prompt contract beats baseline in both independent full
+  confirmations (11/89, then 7/89), but quality remains noisy and materially
+  more expensive. Candidate 1 is the retained full-suite incumbent; do not
+  claim a deterministic 7/89 score.
+- Next: evaluate the prepared harness-side unfinished-completion gate on the
+  fixed 12-task subset before any further full-suite run.
+
+## Experiment 2 — harness-side unfinished-completion gate result
+
+- Date: 2026-08-03
+- Hypothesis: reject a normal-work `complete` summary that explicitly says the
+  agent still has work, give one corrective model turn, and block on a second
+  such decision. Plans and active recursive `continue` goals remain exempt.
+- Code: `5c43d9bcf6711b6dccc02d28d693681831dd8970`; the current branch's later
+  commits only record evaluation metadata. Synthetic coverage remained 4
+  completion-guard tests passing, with typecheck passing before the run.
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi4
+  ```
+
+- Evaluation source commit: `0650077cfcdd1a7c19686f374ef79318ef342c29`
+- Binary SHA-256: `8c93e6ba30541abbcb65ae807ca2c64a4500e54c2428fa9f8570d4cb2ea73bcc`
+- Finished: 2026-08-03 13:56:24 CDT; 1h14m34s wall time.
+- Score: **2/12 = 0.1667**, matching the fixed-subset incumbent runs. Passes
+  were `openssl-selfsigned-cert` and `prove-plus-comm`; relative to the
+  confirmed incumbent this was one gain (`openssl-selfsigned-cert`) and one
+  loss (`fix-git`). Totals were 209,270 input / 29,167 output tokens, with
+  nine `NonZeroAgentExitCodeError`s and no Harbor retries.
+- Mechanism evidence: two `completion_rejected` events occurred. On
+  `sparql-university`, Sun rejected `I need to ...` after both graph reads and
+  issued another read; on `nginx-request-logging`, it rejected `I'll ...` and
+  issued another investigation. Both eventually hit the pre-existing model
+  response-length failure, so neither became a verifier pass. The gate did
+  not loop: no task reached its repeated-rejection block.
+- Boundary evidence: `cobol-modernization` still emitted an implicit
+  future-action completion ("will now inspect..."), which the deliberately
+  narrow first-person matcher does not catch. The run also reproduced the
+  dominant length-limit failures across eight tasks.
+- Decision: **score-neutral, not promoted to a full run**. Keep the narrow
+  runtime guard and its tests as a safety improvement while preserving the
+  confirmed Candidate 1 benchmark incumbent. The next causal experiment should
+  address the dominant length-limit path or separately test a carefully bounded
+  extension for implicit future-action summaries; do not combine both changes
+  without a new fixed-subset evaluation.
