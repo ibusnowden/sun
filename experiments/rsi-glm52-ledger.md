@@ -1184,3 +1184,26 @@ alter the task, model request, verifier, or any resource control.
 - Promotion criterion: beat the confirmed 2/12 incumbent on all 12 fixed
   tasks, with both incumbent passes preserved. Fewer fallback requests or
   lower latency without a verifier gain is not sufficient.
+
+### Experiment 5 infrastructure-invalid evaluation
+
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi7
+  ```
+
+- Evaluation source commit: `49902b5678321cd402306dda0349b337b7b504e2`
+- Binary SHA-256: `b21fdad655d05ccee1c1f78298eaa2f78bd5d62c8ea266788ddfdc83f820d702`
+- Started: 2026-08-04 12:00:16 CDT; canceled 2026-08-04 12:17:52 CDT;
+  17m36s wall time.
+- Valid results: `openssl-selfsigned-cert` pass and `fix-git` pass. Three
+  trials (`overfull-hbox`, `extract-elf`, `prove-plus-comm`) failed with
+  `RuntimeError: Failed to start Singularity FastAPI server after 3 port
+  attempts`; `chess-best-move` was canceled. Six trials remained pending.
+- Decision: **invalid evaluation; no candidate score**. The failed trials
+  never launched Sun, and the valid traces did not expose the salvage path.
+  Harbor's Singularity environment allows only 60 seconds for health startup,
+  while these cold images were still installing Python/FastAPI. Retry after
+  increasing only that infrastructure startup window; preserve the candidate
+  and all benchmark controls.
