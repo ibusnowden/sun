@@ -1121,3 +1121,24 @@ alter the task, model request, verifier, or any resource control.
   first-person guard. Do not spend another full run on an unexercised phrase;
   any future matcher expansion needs a trace-driven synthetic corpus or a
   broader pre-registered language class first.
+
+## Experiment 4 — adaptive length-recovery cap (prepared)
+
+- Date: 2026-08-03
+- Hypothesis: the first 4,096-token decision cap is useful for latency control,
+  but a same-cap retry cannot recover decisions whose hidden reasoning already
+  consumed the entire budget. Give only the existing non-stream retry an 8,192
+  token cap after a streaming `finish_reason: length`, preserving the normal
+  4,096-token path and the incumbent completion guard.
+- Trace evidence: the fixed-subset runs repeatedly show a streaming decision
+  ending with the SDK's length-limit error, followed by a retry at the same
+  cap. The prior concise same-cap recovery was exercised but produced no
+  verifier gain, so this candidate changes the recovery budget only.
+- Planned smallest change: detect the SDK length-finish error, keep the
+  existing non-stream retry, and double its cap up to 8,192. Do not append a
+  recovery message or alter the task, model, sampling, tool, timeout, or
+  normal-call settings. Add a synthetic provider test that proves the prompt
+  is byte-equivalent and only the retry's cap changes.
+- Promotion criterion: beat the confirmed 2/12 incumbent on all 12 fixed
+  tasks, with the two incumbent passes preserved; fewer length-limit exits
+  without a verifier gain is not sufficient.

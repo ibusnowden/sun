@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { LengthFinishReasonError } from "openai/error";
 import { zodResponseFormat } from "openai/helpers/zod";
 import type {
   AgentContext,
@@ -117,6 +118,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     let failed = true;
     try {
       let completion: CompletionLike | null = null;
+      let fallbackBody = body;
       if (this.#streaming) {
         try {
           const stream = this.#client.chat.completions.stream(
@@ -138,10 +140,16 @@ export class OpenAICompatibleProvider implements ModelProvider {
         } catch (error) {
           if (isAbortError(error) || this.#signal?.aborted) throw error;
           this.#streaming = false;
+          if (error instanceof LengthFinishReasonError) {
+            fallbackBody = {
+              ...body,
+              max_tokens: lengthRecoveryMaxTokens(this.maxTokens),
+            };
+          }
         }
       }
       completion ??= await this.#client.chat.completions.parse(
-        { ...body, stream: false },
+        { ...fallbackBody, stream: false },
         this.#requestOptions(),
       );
       usage = modelUsage(completion.usage, this.contextTokens);
@@ -189,6 +197,15 @@ interface CompletionLike {
         total_tokens?: number;
       }
     | null;
+}
+
+/**
+ * A length-exhausted first attempt gets one larger retry. Keeping the normal
+ * cap unchanged bounds the common case, while the retry has enough room for
+ * models whose hidden reasoning consumes most of the first budget.
+ */
+function lengthRecoveryMaxTokens(maxTokens: number): number {
+  return maxTokens >= 8_192 ? maxTokens : Math.min(maxTokens * 2, 8_192);
 }
 
 function modelUsage(
