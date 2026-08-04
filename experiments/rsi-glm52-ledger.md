@@ -1233,3 +1233,27 @@ alter the task, model request, verifier, or any resource control.
 - Decision: **do not promote; revert as unexercised**. Retain the synthetic
   proof, but require a trace-triggered production fixture or a broader
   pre-registered length-recovery hypothesis before another benchmark run.
+
+### Experiment 5 trace-triggered fixture follow-up
+
+- Date: 2026-08-04
+- Fixture: `tests/openai-compatible-provider.test.ts` now replays the full
+  provider boundary with two streamed content deltas that assemble into a
+  schema-valid blocked decision, followed by a terminal
+  `finish_reason: length`. The mock endpoint records the request/stream trace
+  and the provider runs against it through the real OpenAI-compatible SDK.
+- Observed trace: one streamed request, two content chunks whose concatenation
+  parses as the complete decision, one `length` finish event, then exactly one
+  non-stream fallback request. The incumbent returns the fallback decision.
+- Verification:
+
+  ```text
+  bun test tests/openai-compatible-provider.test.ts  # 5 pass, 0 fail
+  bun run typecheck                                  # pass
+  ```
+
+- Decision: **fixture confirmed**. This establishes the exact recoverable
+  length boundary without changing production behavior or benchmark controls.
+  The next candidate may target only this trace, and should be benchmarked
+  only after its implementation preserves the fallback assertion for partial
+  content.

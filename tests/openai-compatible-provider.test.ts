@@ -18,6 +18,11 @@ type RequestBody = {
   };
 };
 
+type LengthTraceEvent =
+  | { type: "request"; stream: boolean }
+  | { type: "content"; value: string }
+  | { type: "finish"; reason: "length" };
+
 describe("OpenAICompatibleProvider", () => {
   test("uses one structured Chat Completions decision endpoint", async () => {
     const requests: Array<{
@@ -79,6 +84,41 @@ describe("OpenAICompatibleProvider", () => {
       totalTokens: 20,
       contextTokens: 262_144,
     });
+  });
+
+  test("replays a complete decision before length finish at the fallback boundary", async () => {
+    const trace: LengthTraceEvent[] = [];
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as RequestBody;
+        trace.push({ type: "request", stream: body.stream === true });
+        return body.stream
+          ? streamedCompleteBeforeLengthResponse(trace)
+          : Response.json(completion());
+      },
+    });
+    servers.push(server);
+    const provider = await createProvider(server);
+
+    expect(await provider.next(context())).toEqual({
+      kind: "blocked",
+      reason: "Need a test fixture",
+    });
+
+    const content = trace
+      .filter(
+        (event): event is Extract<LengthTraceEvent, { type: "content" }> =>
+          event.type === "content",
+      )
+      .map((event) => event.value)
+      .join("");
+    expect(JSON.parse(content)).toEqual({
+      decision: { kind: "blocked", reason: "Need a test fixture" },
+    });
+    expect(trace).toContainEqual({ type: "finish", reason: "length" });
+    expect(trace.at(0)).toEqual({ type: "request", stream: true });
+    expect(trace.at(-1)).toEqual({ type: "request", stream: false });
   });
 
   test("falls back once when streaming is unsupported", async () => {
@@ -192,6 +232,43 @@ function streamedResponse(): Response {
         model: "glm-5.2",
         choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
         usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+      })}\n\n`,
+      "data: [DONE]\n\n",
+    ].join(""),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+}
+
+function streamedCompleteBeforeLengthResponse(
+  trace: LengthTraceEvent[],
+): Response {
+  const content = JSON.stringify({
+    decision: { kind: "blocked", reason: "Need a test fixture" },
+  });
+  const splitAt = Math.ceil(content.length / 2);
+  const pieces = [content.slice(0, splitAt), content.slice(splitAt)];
+  const chunk = (delta: unknown): string =>
+    `data: ${JSON.stringify({
+      id: "chatcmpl-length-trace",
+      object: "chat.completion.chunk",
+      created: 1,
+      model: "glm-5.2",
+      choices: [{ index: 0, delta, finish_reason: null }],
+    })}\n\n`;
+
+  trace.push({ type: "content", value: pieces[0] as string });
+  trace.push({ type: "content", value: pieces[1] as string });
+  trace.push({ type: "finish", reason: "length" });
+  return new Response(
+    [
+      chunk({ role: "assistant", content: pieces[0] }),
+      chunk({ content: pieces[1] }),
+      `data: ${JSON.stringify({
+        id: "chatcmpl-length-trace",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "glm-5.2",
+        choices: [{ index: 0, delta: {}, finish_reason: "length" }],
       })}\n\n`,
       "data: [DONE]\n\n",
     ].join(""),
