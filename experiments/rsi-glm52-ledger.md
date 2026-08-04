@@ -1257,3 +1257,35 @@ alter the task, model request, verifier, or any resource control.
   The next candidate may target only this trace, and should be benchmarked
   only after its implementation preserves the fallback assertion for partial
   content.
+
+## Experiment 5 candidate reactivation — schema-validated streamed salvage
+
+- Date: 2026-08-04
+- Hypothesis: if a streamed structured decision is already complete and
+  schema-valid before the SDK raises `LengthFinishReasonError`, Sun can use that
+  decision directly and reserve the existing non-stream fallback for genuinely
+  partial responses.
+- Planned smallest change: collect only streamed `delta.content`, catch only
+  `LengthFinishReasonError`, parse the accumulated content as JSON, accept it
+  only through `decisionEnvelopeSchema.safeParse`, and otherwise preserve the
+  existing fallback. No request body, model, token, timeout, tool, or
+  concurrency control changes.
+- Code commit: `5ac15ce4e81e9a239f642786efbc1cf876211517`
+- Local verification:
+
+  ```text
+  bun test tests/openai-compatible-provider.test.ts  # 6 pass, 0 fail
+  bun run check                                  # 350 pass, 0 fail
+  bun run build
+  ```
+
+- Binary SHA-256:
+  `b21fdad655d05ccee1c1f78298eaa2f78bd5d62c8ea266788ddfdc83f820d702`
+- Promotion criterion: beat the confirmed `2/12` incumbent on all 12 fixed
+  tasks while preserving both incumbent passes. A partial or equal result is
+  not promotable.
+- Exact evaluation command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi5-salvage
+  ```
