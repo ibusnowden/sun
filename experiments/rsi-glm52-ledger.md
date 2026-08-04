@@ -1207,3 +1207,29 @@ alter the task, model request, verifier, or any resource control.
   while these cold images were still installing Python/FastAPI. Retry after
   increasing only that infrastructure startup window; preserve the candidate
   and all benchmark controls.
+
+### Experiment 5 partial retry result
+
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi7c
+  ```
+
+- Evaluation source commit: `49902b5678321cd402306dda0349b337b7b504e2`
+- Binary SHA-256: `b21fdad655d05ccee1c1f78298eaa2f78bd5d62c8ea266788ddfdc83f820d702`
+- Started: 2026-08-04 12:23:36 CDT; canceled 2026-08-04 13:08:22 CDT;
+  44m46s wall time. Harbor's Singularity health window was temporarily
+  extended to 600 seconds to accommodate cold image setup; task, model,
+  token, tool, concurrency, and retry controls were unchanged.
+- Four valid tasks finalized: `overfull-hbox` 0,
+  `openssl-selfsigned-cert` 1, `extract-elf` 0, and `fix-git` 1. The fifth
+  task, `prove-plus-comm`, was canceled; seven remained pending. The valid
+  partial result was 2/4, but is not a fixed-subset score.
+- Mechanism result: the candidate's salvage path had **zero production
+  exposure**. Both observed length failures were genuinely partial structured
+  responses and correctly used the existing fallback; neither supplied a
+  complete schema-valid decision before `finish_reason: length`.
+- Decision: **do not promote; revert as unexercised**. Retain the synthetic
+  proof, but require a trace-triggered production fixture or a broader
+  pre-registered length-recovery hypothesis before another benchmark run.
