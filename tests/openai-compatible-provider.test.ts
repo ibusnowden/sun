@@ -12,8 +12,6 @@ afterEach(() => {
 
 type RequestBody = {
   stream?: boolean;
-  max_tokens?: number;
-  messages?: Array<{ role?: string; content?: string }>;
   response_format?: {
     type?: string;
     json_schema?: { name?: string };
@@ -105,36 +103,6 @@ describe("OpenAICompatibleProvider", () => {
     expect(streamAttempts).toBe(1);
   });
 
-  test("gives a length-exhausted retry a larger cap without changing the prompt", async () => {
-    const requests: RequestBody[] = [];
-    const server = Bun.serve({
-      port: 0,
-      async fetch(request) {
-        const body = (await request.json()) as RequestBody;
-        requests.push(body);
-        return body.stream
-          ? streamedLengthResponse()
-          : Response.json(completion());
-      },
-    });
-    servers.push(server);
-    const provider = await createProvider(server, {
-      maxTokens: 4_096,
-    });
-
-    expect(await provider.next(context())).toEqual({
-      kind: "blocked",
-      reason: "Need a test fixture",
-    });
-
-    expect(requests).toHaveLength(2);
-    expect(requests[0]?.stream).toBeTrue();
-    expect(requests[1]?.stream).toBeFalse();
-    expect(requests[0]?.max_tokens).toBe(4_096);
-    expect(requests[1]?.max_tokens).toBe(8_192);
-    expect(requests[1]?.messages).toEqual(requests[0]?.messages);
-  });
-
   test("an aborted signal cancels without retrying", async () => {
     const server = Bun.serve({
       port: 0,
@@ -158,7 +126,6 @@ async function createProvider(
   server: ReturnType<typeof Bun.serve>,
   options: {
     streaming?: boolean;
-    maxTokens?: number;
     observer?: Parameters<
       typeof OpenAICompatibleProvider.create
     >[0]["observer"];
@@ -169,7 +136,7 @@ async function createProvider(
     baseUrl: `${server.url}v1`,
     apiKey: "local",
     timeoutMs: 5_000,
-    maxTokens: options.maxTokens ?? 1_000,
+    maxTokens: 1_000,
     contextTokens: 262_144,
     ...(options.streaming !== undefined
       ? { streaming: options.streaming }
@@ -225,38 +192,6 @@ function streamedResponse(): Response {
         model: "glm-5.2",
         choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
         usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
-      })}\n\n`,
-      "data: [DONE]\n\n",
-    ].join(""),
-    { headers: { "content-type": "text/event-stream" } },
-  );
-}
-
-function streamedLengthResponse(): Response {
-  return new Response(
-    [
-      `data: ${JSON.stringify({
-        id: "chatcmpl-length",
-        object: "chat.completion.chunk",
-        created: 1,
-        model: "glm-5.2",
-        choices: [
-          {
-            index: 0,
-            delta: {
-              role: "assistant",
-              reasoning_content: "analysis that consumed the budget",
-            },
-            finish_reason: null,
-          },
-        ],
-      })}\n\n`,
-      `data: ${JSON.stringify({
-        id: "chatcmpl-length",
-        object: "chat.completion.chunk",
-        created: 1,
-        model: "glm-5.2",
-        choices: [{ index: 0, delta: {}, finish_reason: "length" }],
       })}\n\n`,
       "data: [DONE]\n\n",
     ].join(""),

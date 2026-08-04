@@ -1122,23 +1122,40 @@ alter the task, model request, verifier, or any resource control.
   any future matcher expansion needs a trace-driven synthetic corpus or a
   broader pre-registered language class first.
 
-## Experiment 4 — adaptive length-recovery cap (prepared)
+## Experiment 4 — adaptive length-recovery cap result
 
-- Date: 2026-08-03
+- Date: 2026-08-04
 - Hypothesis: the first 4,096-token decision cap is useful for latency control,
   but a same-cap retry cannot recover decisions whose hidden reasoning already
   consumed the entire budget. Give only the existing non-stream retry an 8,192
   token cap after a streaming `finish_reason: length`, preserving the normal
   4,096-token path and the incumbent completion guard.
-- Trace evidence: the fixed-subset runs repeatedly show a streaming decision
-  ending with the SDK's length-limit error, followed by a retry at the same
-  cap. The prior concise same-cap recovery was exercised but produced no
-  verifier gain, so this candidate changes the recovery budget only.
-- Planned smallest change: detect the SDK length-finish error, keep the
-  existing non-stream retry, and double its cap up to 8,192. Do not append a
-  recovery message or alter the task, model, sampling, tool, timeout, or
-  normal-call settings. Add a synthetic provider test that proves the prompt
-  is byte-equivalent and only the retry's cap changes.
-- Promotion criterion: beat the confirmed 2/12 incumbent on all 12 fixed
-  tasks, with the two incumbent passes preserved; fewer length-limit exits
-  without a verifier gain is not sufficient.
+- Code commit: `0b87c9240f8510f4280c5658c40df2fec25cc46d`.
+- Synthetic verification before evaluation: targeted provider tests (5 pass),
+  `bun run typecheck`, and `bun run check` (349 pass, 0 fail).
+- Exact command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi6
+  ```
+
+- Evaluation source commit: `0b87c9240f8510f4280c5658c40df2fec25cc46d`
+- Binary SHA-256: `4270c0ff69c27d68da32f7f088c00fa34d7d48d8755146409b5893267bb8b64b`
+- Started: 2026-08-03 23:53:57 CDT; canceled 2026-08-04 01:05:17 CDT;
+  1h11m15s wall time.
+- Partial score: **2/7 finalized tasks = 0.2857** before cancellation; the
+  eighth task was canceled and four tasks remained pending. Passes were
+  `openssl-selfsigned-cert` and `prove-plus-comm`; `fix-git` regressed from
+  the incumbent. Totals were 98,881 input / 28,709 output tokens. Finalized
+  failures included one `AgentTimeoutError` and two
+  `NonZeroAgentExitError`s; the canceled task was `nginx-request-logging`.
+- Mechanism evidence: `overfull-hbox`, `extract-elf`, and `regex-log` still
+  exhausted or timed out despite the larger retry. The retry continued
+  generating thousands of tokens after task-level timeout boundaries and
+  held the only model slot, delaying later tasks. The one new pass on
+  `openssl-selfsigned-cert` did not offset the `fix-git` regression, and the
+  candidate showed no reliable verifier improvement.
+- Decision: **reject and revert** the adaptive cap; retain the confirmed
+  Candidate 1 incumbent and do not promote this experiment to a full run.
+- Post-revert verification: `bun run check` — 348 pass, 0 fail; the working
+  tree contains no adaptive-cap code or test coverage.
