@@ -86,7 +86,7 @@ describe("OpenAICompatibleProvider", () => {
     });
   });
 
-  test("salvages a complete decision before length finish without fallback", async () => {
+  test("replays a complete decision before length finish at the fallback boundary", async () => {
     const trace: LengthTraceEvent[] = [];
     const server = Bun.serve({
       port: 0,
@@ -116,46 +116,6 @@ describe("OpenAICompatibleProvider", () => {
     expect(JSON.parse(content)).toEqual({
       decision: { kind: "blocked", reason: "Need a test fixture" },
     });
-    expect(trace).toContainEqual({ type: "finish", reason: "length" });
-
-    expect(await provider.next(context())).toEqual({
-      kind: "blocked",
-      reason: "Need a test fixture",
-    });
-    expect(trace.filter((event) => event.type === "request")).toEqual([
-      { type: "request", stream: true },
-      { type: "request", stream: true },
-    ]);
-  });
-
-  test("falls back for partial content before length finish", async () => {
-    const trace: LengthTraceEvent[] = [];
-    const server = Bun.serve({
-      port: 0,
-      async fetch(request) {
-        const body = (await request.json()) as RequestBody;
-        trace.push({ type: "request", stream: body.stream === true });
-        return body.stream
-          ? streamedPartialBeforeLengthResponse(trace)
-          : Response.json(completion());
-      },
-    });
-    servers.push(server);
-    const provider = await createProvider(server);
-
-    expect(await provider.next(context())).toEqual({
-      kind: "blocked",
-      reason: "Need a test fixture",
-    });
-
-    const content = trace
-      .filter(
-        (event): event is Extract<LengthTraceEvent, { type: "content" }> =>
-          event.type === "content",
-      )
-      .map((event) => event.value)
-      .join("");
-    expect(() => JSON.parse(content)).toThrow();
     expect(trace).toContainEqual({ type: "finish", reason: "length" });
     expect(trace.at(0)).toEqual({ type: "request", stream: true });
     expect(trace.at(-1)).toEqual({ type: "request", stream: false });
@@ -285,25 +245,8 @@ function streamedCompleteBeforeLengthResponse(
   const content = JSON.stringify({
     decision: { kind: "blocked", reason: "Need a test fixture" },
   });
-  return streamedLengthResponse(content, trace);
-}
-
-function streamedPartialBeforeLengthResponse(
-  trace: LengthTraceEvent[],
-): Response {
-  const content = JSON.stringify({
-    decision: { kind: "blocked", reason: "Need a test fixture" },
-  });
-  return streamedLengthResponse(content.slice(0, -1), trace);
-}
-
-function streamedLengthResponse(
-  content: string,
-  trace: LengthTraceEvent[],
-): Response {
   const splitAt = Math.ceil(content.length / 2);
-  const first = content.slice(0, splitAt);
-  const second = content.slice(splitAt);
+  const pieces = [content.slice(0, splitAt), content.slice(splitAt)];
   const chunk = (delta: unknown): string =>
     `data: ${JSON.stringify({
       id: "chatcmpl-length-trace",
@@ -313,13 +256,13 @@ function streamedLengthResponse(
       choices: [{ index: 0, delta, finish_reason: null }],
     })}\n\n`;
 
-  trace.push({ type: "content", value: first });
-  trace.push({ type: "content", value: second });
+  trace.push({ type: "content", value: pieces[0] as string });
+  trace.push({ type: "content", value: pieces[1] as string });
   trace.push({ type: "finish", reason: "length" });
   return new Response(
     [
-      chunk({ role: "assistant", content: first }),
-      chunk({ content: second }),
+      chunk({ role: "assistant", content: pieces[0] }),
+      chunk({ content: pieces[1] }),
       `data: ${JSON.stringify({
         id: "chatcmpl-length-trace",
         object: "chat.completion.chunk",
