@@ -1159,3 +1159,28 @@ alter the task, model request, verifier, or any resource control.
   Candidate 1 incumbent and do not promote this experiment to a full run.
 - Post-revert verification: `bun run check` — 348 pass, 0 fail; the working
   tree contains no adaptive-cap code or test coverage.
+
+## Experiment 5 — salvage complete content before a length finish (prepared)
+
+- Date: 2026-08-04
+- Hypothesis: the Chat Completions SDK raises on `finish_reason: length` even
+  when earlier stream chunks already contain a complete structured decision.
+  Salvaging only a complete, schema-valid decision from those chunks should
+  avoid an unnecessary fallback request and preserve streaming for the next
+  decision, without changing the normal cap, prompt, model, or retry path for
+  genuinely partial responses.
+- Trace/mechanism evidence: the provider currently observes reasoning chunks
+  but discards streamed content before the SDK's length exception. The SDK
+  accumulates content before checking the terminal finish reason, making this
+  a distinct recovery boundary from the rejected larger-cap experiment.
+- Planned smallest change: collect streamed `delta.content`, parse it only
+  after `LengthFinishReasonError`, accept it only through
+  `decisionEnvelopeSchema.safeParse`, and otherwise retain the existing
+  non-stream fallback. Do not alter any request body or resource control.
+- Synthetic verification: a local stream emits a complete blocked decision
+  followed by `finish_reason: length`; the provider returns it with one
+  request, and a second decision remains streamed. The existing unsupported
+  streaming and abort tests remain covered.
+- Promotion criterion: beat the confirmed 2/12 incumbent on all 12 fixed
+  tasks, with both incumbent passes preserved. Fewer fallback requests or
+  lower latency without a verifier gain is not sufficient.

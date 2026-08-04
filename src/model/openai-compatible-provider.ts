@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { LengthFinishReasonError } from "openai/error";
 import { zodResponseFormat } from "openai/helpers/zod";
 import type {
   AgentContext,
@@ -118,6 +119,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     try {
       let completion: CompletionLike | null = null;
       if (this.#streaming) {
+        let streamedContent = "";
         try {
           const stream = this.#client.chat.completions.stream(
             { ...body, stream_options: { include_usage: true } },
@@ -125,8 +127,12 @@ export class OpenAICompatibleProvider implements ModelProvider {
           );
           stream.on("chunk", (chunk) => {
             const delta = chunk.choices[0]?.delta as
-              | { reasoning_content?: string | null }
+              | {
+                  content?: string | null;
+                  reasoning_content?: string | null;
+                }
               | undefined;
+            if (delta?.content) streamedContent += delta.content;
             if (delta?.reasoning_content) {
               this.#observer?.onThinking?.(
                 "decide",
@@ -137,7 +143,10 @@ export class OpenAICompatibleProvider implements ModelProvider {
           completion = await stream.finalChatCompletion();
         } catch (error) {
           if (isAbortError(error) || this.#signal?.aborted) throw error;
-          this.#streaming = false;
+          if (error instanceof LengthFinishReasonError) {
+            completion = salvageStreamedCompletion(streamedContent);
+          }
+          if (!completion) this.#streaming = false;
         }
       }
       completion ??= await this.#client.chat.completions.parse(
@@ -186,9 +195,27 @@ interface CompletionLike {
     | {
         prompt_tokens?: number;
         completion_tokens?: number;
-        total_tokens?: number;
-      }
+      total_tokens?: number;
+    }
     | null;
+}
+
+/**
+ * The SDK rejects a length-finished structured stream, even if its content
+ * became a complete valid decision before the terminal chunk. Use that
+ * decision directly so the recovery request is reserved for truly partial
+ * responses.
+ */
+function salvageStreamedCompletion(content: string): CompletionLike | null {
+  if (!content.trim()) return null;
+  try {
+    const parsed = decisionEnvelopeSchema.safeParse(JSON.parse(content));
+    return parsed.success
+      ? { choices: [{ message: { parsed: parsed.data } }] }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function modelUsage(
