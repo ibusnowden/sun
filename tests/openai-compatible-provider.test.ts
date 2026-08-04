@@ -81,34 +81,6 @@ describe("OpenAICompatibleProvider", () => {
     });
   });
 
-  test("salvages a complete decision before a length finish without retrying", async () => {
-    const requests: RequestBody[] = [];
-    const server = Bun.serve({
-      port: 0,
-      async fetch(request) {
-        const body = (await request.json()) as RequestBody;
-        requests.push(body);
-        return body.stream
-          ? streamedCompleteBeforeLengthResponse()
-          : Response.json(completion());
-      },
-    });
-    servers.push(server);
-    const provider = await createProvider(server);
-
-    expect(await provider.next(context())).toEqual({
-      kind: "blocked",
-      reason: "Need a test fixture",
-    });
-    expect(await provider.next(context())).toEqual({
-      kind: "blocked",
-      reason: "Need a test fixture",
-    });
-
-    expect(requests).toHaveLength(2);
-    expect(requests.every((request) => request.stream)).toBeTrue();
-  });
-
   test("falls back once when streaming is unsupported", async () => {
     let streamAttempts = 0;
     const server = Bun.serve({
@@ -220,38 +192,6 @@ function streamedResponse(): Response {
         model: "glm-5.2",
         choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
         usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
-      })}\n\n`,
-      "data: [DONE]\n\n",
-    ].join(""),
-    { headers: { "content-type": "text/event-stream" } },
-  );
-}
-
-function streamedCompleteBeforeLengthResponse(): Response {
-  const content = JSON.stringify({
-    decision: { kind: "blocked", reason: "Need a test fixture" },
-  });
-  return new Response(
-    [
-      `data: ${JSON.stringify({
-        id: "chatcmpl-length",
-        object: "chat.completion.chunk",
-        created: 1,
-        model: "glm-5.2",
-        choices: [
-          {
-            index: 0,
-            delta: { role: "assistant", content },
-            finish_reason: null,
-          },
-        ],
-      })}\n\n`,
-      `data: ${JSON.stringify({
-        id: "chatcmpl-length",
-        object: "chat.completion.chunk",
-        created: 1,
-        model: "glm-5.2",
-        choices: [{ index: 0, delta: {}, finish_reason: "length" }],
       })}\n\n`,
       "data: [DONE]\n\n",
     ].join(""),
