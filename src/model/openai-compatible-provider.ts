@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { LengthFinishReasonError } from "openai/error";
 import { zodResponseFormat } from "openai/helpers/zod";
 import type {
   AgentContext,
@@ -15,9 +16,20 @@ import {
 import { instructions } from "./instructions.ts";
 import { decisionEnvelopeSchema } from "./schemas.ts";
 
+export interface OpenAICompatibleStreamTrace {
+  chunkCount: number;
+  streamedContent: string;
+  finishReasons: string[];
+  reasoningCharacters: number;
+  error: { name: string; message: string } | null;
+}
+
 export class OpenAICompatibleProvider implements ModelProvider {
   readonly #client: OpenAI;
   readonly #observer: ProviderObserver | null;
+  readonly #onStreamTrace:
+    | ((trace: OpenAICompatibleStreamTrace) => void)
+    | null;
   readonly #instructions: string;
   #streaming: boolean;
   #signal: AbortSignal | null = null;
@@ -33,6 +45,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
       timeoutMs: number;
       streaming?: boolean;
       observer?: ProviderObserver;
+      onStreamTrace?: (trace: OpenAICompatibleStreamTrace) => void;
     },
   ) {
     this.#instructions = instructions;
@@ -44,6 +57,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     });
     this.#streaming = options.streaming ?? true;
     this.#observer = options.observer ?? null;
+    this.#onStreamTrace = options.onStreamTrace ?? null;
   }
 
   static async create(options: {
@@ -55,6 +69,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     contextTokens: number;
     streaming?: boolean;
     observer?: ProviderObserver;
+    onStreamTrace?: (trace: OpenAICompatibleStreamTrace) => void;
   }): Promise<OpenAICompatibleProvider> {
     return new OpenAICompatibleProvider(
       options.model,
@@ -118,16 +133,33 @@ export class OpenAICompatibleProvider implements ModelProvider {
     try {
       let completion: CompletionLike | null = null;
       if (this.#streaming) {
+        const trace: OpenAICompatibleStreamTrace = {
+          chunkCount: 0,
+          streamedContent: "",
+          finishReasons: [],
+          reasoningCharacters: 0,
+          error: null,
+        };
+        let streamFailed = false;
+        let streamError: unknown;
         try {
           const stream = this.#client.chat.completions.stream(
             { ...body, stream_options: { include_usage: true } },
             this.#requestOptions(),
           );
           stream.on("chunk", (chunk) => {
+            trace.chunkCount += 1;
+            const finishReason = chunk.choices[0]?.finish_reason;
+            if (finishReason) trace.finishReasons.push(finishReason);
             const delta = chunk.choices[0]?.delta as
-              | { reasoning_content?: string | null }
+              | {
+                  content?: string | null;
+                  reasoning_content?: string | null;
+                }
               | undefined;
+            if (delta?.content) trace.streamedContent += delta.content;
             if (delta?.reasoning_content) {
+              trace.reasoningCharacters += delta.reasoning_content.length;
               this.#observer?.onThinking?.(
                 "decide",
                 delta.reasoning_content,
@@ -136,6 +168,20 @@ export class OpenAICompatibleProvider implements ModelProvider {
           });
           completion = await stream.finalChatCompletion();
         } catch (error) {
+          streamFailed = true;
+          streamError = error;
+        } finally {
+          // The SDK raises before emitting the terminal chunk when structured
+          // parsing sees finish_reason="length". Preserve that terminal fact
+          // in the diagnostic trace even though the raw chunk is unavailable.
+          if (streamError instanceof LengthFinishReasonError) {
+            trace.finishReasons.push("length");
+          }
+          trace.error = streamFailed ? errorDetails(streamError) : null;
+          this.#reportStreamTrace(trace);
+        }
+        if (streamFailed) {
+          const error = streamError;
           if (isAbortError(error) || this.#signal?.aborted) throw error;
           this.#streaming = false;
         }
@@ -176,6 +222,14 @@ export class OpenAICompatibleProvider implements ModelProvider {
   #requestOptions(): { signal?: AbortSignal } {
     return this.#signal ? { signal: this.#signal } : {};
   }
+
+  #reportStreamTrace(trace: OpenAICompatibleStreamTrace): void {
+    try {
+      this.#onStreamTrace?.(trace);
+    } catch {
+      // Diagnostics must never alter provider behavior.
+    }
+  }
 }
 
 interface CompletionLike {
@@ -211,4 +265,13 @@ function isAbortError(error: unknown): boolean {
     error instanceof Error &&
     (error.name === "AbortError" || error.name === "APIUserAbortError")
   );
+}
+
+function errorDetails(error: unknown): { name: string; message: string } {
+  return error instanceof Error
+    ? {
+        name: error.name === "Error" ? error.constructor.name : error.name,
+        message: error.message,
+      }
+    : { name: "UnknownError", message: String(error) };
 }

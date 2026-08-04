@@ -3,7 +3,10 @@ import type {
   AgentContext,
   ModelUsage,
 } from "../src/core/types.ts";
-import { OpenAICompatibleProvider } from "../src/model/openai-compatible-provider.ts";
+import {
+  OpenAICompatibleProvider,
+  type OpenAICompatibleStreamTrace,
+} from "../src/model/openai-compatible-provider.ts";
 
 const servers: Array<ReturnType<typeof Bun.serve>> = [];
 afterEach(() => {
@@ -88,6 +91,7 @@ describe("OpenAICompatibleProvider", () => {
 
   test("replays a complete decision before length finish at the fallback boundary", async () => {
     const trace: LengthTraceEvent[] = [];
+    const streamTraces: OpenAICompatibleStreamTrace[] = [];
     const server = Bun.serve({
       port: 0,
       async fetch(request) {
@@ -99,7 +103,9 @@ describe("OpenAICompatibleProvider", () => {
       },
     });
     servers.push(server);
-    const provider = await createProvider(server);
+    const provider = await createProvider(server, {
+      onStreamTrace: (streamTrace) => streamTraces.push(streamTrace),
+    });
 
     expect(await provider.next(context())).toEqual({
       kind: "blocked",
@@ -117,6 +123,50 @@ describe("OpenAICompatibleProvider", () => {
       decision: { kind: "blocked", reason: "Need a test fixture" },
     });
     expect(trace).toContainEqual({ type: "finish", reason: "length" });
+    expect(streamTraces).toHaveLength(1);
+    expect(streamTraces[0]?.streamedContent).toBe(content);
+    expect(streamTraces[0]?.finishReasons).toEqual(["length"]);
+    expect(streamTraces[0]?.error?.name).toBe("LengthFinishReasonError");
+    expect(trace.at(0)).toEqual({ type: "request", stream: true });
+    expect(trace.at(-1)).toEqual({ type: "request", stream: false });
+  });
+
+  test("falls back for partial content before length finish", async () => {
+    const trace: LengthTraceEvent[] = [];
+    const streamTraces: OpenAICompatibleStreamTrace[] = [];
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as RequestBody;
+        trace.push({ type: "request", stream: body.stream === true });
+        return body.stream
+          ? streamedPartialBeforeLengthResponse(trace)
+          : Response.json(completion());
+      },
+    });
+    servers.push(server);
+    const provider = await createProvider(server, {
+      onStreamTrace: (streamTrace) => streamTraces.push(streamTrace),
+    });
+
+    expect(await provider.next(context())).toEqual({
+      kind: "blocked",
+      reason: "Need a test fixture",
+    });
+
+    const content = trace
+      .filter(
+        (event): event is Extract<LengthTraceEvent, { type: "content" }> =>
+          event.type === "content",
+      )
+      .map((event) => event.value)
+      .join("");
+    expect(() => JSON.parse(content)).toThrow();
+    expect(trace).toContainEqual({ type: "finish", reason: "length" });
+    expect(streamTraces).toHaveLength(1);
+    expect(streamTraces[0]?.streamedContent).toBe(content);
+    expect(streamTraces[0]?.finishReasons).toEqual(["length"]);
+    expect(streamTraces[0]?.error?.name).toBe("LengthFinishReasonError");
     expect(trace.at(0)).toEqual({ type: "request", stream: true });
     expect(trace.at(-1)).toEqual({ type: "request", stream: false });
   });
@@ -169,6 +219,9 @@ async function createProvider(
     observer?: Parameters<
       typeof OpenAICompatibleProvider.create
     >[0]["observer"];
+    onStreamTrace?: Parameters<
+      typeof OpenAICompatibleProvider.create
+    >[0]["onStreamTrace"];
   } = {},
 ): Promise<OpenAICompatibleProvider> {
   return await OpenAICompatibleProvider.create({
@@ -182,6 +235,9 @@ async function createProvider(
       ? { streaming: options.streaming }
       : {}),
     ...(options.observer ? { observer: options.observer } : {}),
+    ...(options.onStreamTrace
+      ? { onStreamTrace: options.onStreamTrace }
+      : {}),
   });
 }
 
@@ -239,12 +295,28 @@ function streamedResponse(): Response {
   );
 }
 
+function streamedPartialBeforeLengthResponse(
+  trace: LengthTraceEvent[],
+): Response {
+  const content = JSON.stringify({
+    decision: { kind: "blocked", reason: "Need a test fixture" },
+  });
+  return streamedLengthResponse(content.slice(0, -1), trace);
+}
+
 function streamedCompleteBeforeLengthResponse(
   trace: LengthTraceEvent[],
 ): Response {
   const content = JSON.stringify({
     decision: { kind: "blocked", reason: "Need a test fixture" },
   });
+  return streamedLengthResponse(content, trace);
+}
+
+function streamedLengthResponse(
+  content: string,
+  trace: LengthTraceEvent[],
+): Response {
   const splitAt = Math.ceil(content.length / 2);
   const pieces = [content.slice(0, splitAt), content.slice(splitAt)];
   const chunk = (delta: unknown): string =>

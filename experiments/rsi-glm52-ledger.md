@@ -1317,3 +1317,41 @@ alter the task, model request, verifier, or any resource control.
   complete/partial fixtures and require a trace with a complete decision before
   `finish_reason: length` from the live model before spending another full
   fixed-subset run.
+
+## Experiment 5 live trace diagnostic — no recoverable content
+
+- Date: 2026-08-04
+- Purpose: run one real GLM-5.2 decision on the frozen `regex-log` task with
+  the incumbent 4,096-token cap and an opt-in provider trace. This was a
+  diagnostic, not a benchmark score or promotion run.
+- Diagnostic command:
+
+  ```bash
+  bun bench/live-length-trace.ts
+  ```
+
+- Trace file: `bench/jobs/live-length-trace.json`
+- Endpoint/model: `http://127.0.0.1:4000/v1`, `glm-5.2`
+- Duration: 323,310 ms
+- Result: the decision was null and the provider raised
+  `LengthFinishReasonError` (`Could not parse response content as the length
+  limit was reached`). The stream reached 4,096 chunks and recorded terminal
+  `finish_reason: "length"`.
+- Critical observation: `streamedContent` was the empty string, while the
+  model emitted 13,483 reasoning characters. There was therefore no complete
+  structured decision before the length boundary to salvage in this live
+  case.
+- Verification after adding the opt-in trace and both complete/partial
+  provider fixtures:
+
+  ```text
+  bun test tests/openai-compatible-provider.test.ts  # 6 pass, 0 fail
+  bun run typecheck                                  # pass
+  git diff --check                                   # pass
+  ```
+
+- Decision: **reject another salvage benchmark**. The live evidence is
+  negative for the required mechanism, so the provider remains on the
+  incumbent fallback behavior. Preserve the trace hook and fixture coverage
+  as a future diagnostic tool; the next candidate should target the dominant
+  reasoning-at-cap path rather than parsing already-complete streamed content.
