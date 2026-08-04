@@ -1289,3 +1289,31 @@ alter the task, model request, verifier, or any resource control.
   ```bash
   ./bench/run-baseline.sh subset sun-subset-rsi5-salvage
   ```
+
+### Experiment 5 candidate reactivation — evaluation result
+
+- Evaluation source commit: `18118b002c87529f0798b054b6594f271a7c416a`
+  (dirty-file count 0)
+- Binary SHA-256:
+  `b21fdad655d05ccee1c1f78298eaa2f78bd5d62c8ea266788ddfdc83f820d702`
+- Started: 2026-08-04 13:27:14 CDT; finished 2026-08-04 14:50:37 CDT;
+  1h23m23s wall time.
+- Score: **2/12 = 0.1667**, equal to the confirmed incumbent. Passes were
+  `fix-git` and `prove-plus-comm`; the other ten tasks scored 0. Harbor
+  recorded nine `NonZeroAgentExitCodeError` outcomes and one
+  `AgentTimeoutError` for `nginx-request-logging`.
+- Recorded telemetry: 183,116 input tokens and 37,046 output tokens.
+- Length-path audit: the real traces contained multiple
+  `Could not parse response content as the length limit was reached` exits,
+  including `overfull-hbox`, `extract-elf`, `regex-log`,
+  `cobol-modernization`, `model-extraction-relu-logits`,
+  `sparql-university`, and `largest-eigenval`. None produced a salvage-only
+  success; all accepted decisions reported ordinary usage telemetry, while
+  the length-capped traces ended in the existing blocked/fallback behavior.
+  The benchmark adapter does not expose a raw salvage counter, so this is
+  trace evidence rather than an internal SDK event count.
+- Decision: **do not promote; revert the candidate**. It tied the incumbent
+  and had no observed production salvage exposure. Retain the provider-level
+  complete/partial fixtures and require a trace with a complete decision before
+  `finish_reason: length` from the live model before spending another full
+  fixed-subset run.
