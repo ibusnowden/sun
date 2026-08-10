@@ -10,6 +10,11 @@ base_url = "http://127.0.0.1:4000/v1"
 api_key_env = "SUN_API_KEY"
 model_timeout_ms = 600000
 model_max_tokens = 16384
+# Opt-in cap on how many output tokens a reasoning model may spend on hidden
+# reasoning before it is forced to write the structured answer. Nothing is sent
+# to the model unless this is set. 0 disables reasoning; a positive value caps
+# it and reserves the rest of the output cap for the answer.
+# model_reasoning_budget_tokens = 0
 model_context_tokens = 262144
 max_tool_calls = 50
 command_timeout_ms = 120000
@@ -24,6 +29,7 @@ type TomlConfig = Partial<{
   api_key_env: string;
   model_timeout_ms: number;
   model_max_tokens: number;
+  model_reasoning_budget_tokens: number | null;
   model_context_tokens: number;
   max_tool_calls: number;
   command_timeout_ms: number;
@@ -87,6 +93,7 @@ export async function loadConfig(
       "SUN_API_KEY",
     modelTimeoutMs: parsed.model_timeout_ms ?? 600_000,
     modelMaxTokens: parsed.model_max_tokens ?? 16_384,
+    modelReasoningBudgetTokens: parsed.model_reasoning_budget_tokens ?? null,
     modelContextTokens: parsed.model_context_tokens ?? 262_144,
     maxToolCalls: overrides.maxToolCalls ?? parsed.max_tool_calls ?? 50,
     commandTimeoutMs: parsed.command_timeout_ms ?? 120_000,

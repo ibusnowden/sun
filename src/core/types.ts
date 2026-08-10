@@ -21,6 +21,8 @@ export interface SunConfig {
   apiKeyEnv: string;
   modelTimeoutMs: number;
   modelMaxTokens: number;
+  /** Cap on hidden-reasoning tokens, or null to auto-reserve room for the answer. */
+  modelReasoningBudgetTokens: number | null;
   modelContextTokens: number;
   maxToolCalls: number;
   commandTimeoutMs: number;

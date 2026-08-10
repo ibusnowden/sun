@@ -26,6 +26,7 @@ function configFor(root: string, workspaceMode = false): SunConfig {
     apiKeyEnv: "SUN_API_KEY",
     modelTimeoutMs: 5_000,
     modelMaxTokens: 1_000,
+    modelReasoningBudgetTokens: null,
     modelContextTokens: 262_144,
     maxToolCalls: 10,
     commandTimeoutMs: 10_000,

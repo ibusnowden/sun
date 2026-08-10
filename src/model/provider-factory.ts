@@ -23,6 +23,7 @@ export async function createModelProvider(
       apiKey,
       timeoutMs: config.modelTimeoutMs,
       maxTokens: config.modelMaxTokens,
+      reasoningBudgetTokens: config.modelReasoningBudgetTokens,
       contextTokens: config.modelContextTokens,
       streaming: config.streamReasoning,
       ...(observer ? { observer } : {}),

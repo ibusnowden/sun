@@ -27,6 +27,7 @@ async function setup(
     apiKeyEnv: "SUN_API_KEY",
     modelTimeoutMs: 5_000,
     modelMaxTokens: 1_000,
+    modelReasoningBudgetTokens: null,
     modelContextTokens: 262_144,
     maxToolCalls: 10,
     commandTimeoutMs: 5_000,

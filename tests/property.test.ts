@@ -540,6 +540,7 @@ function testConfig(repository: string, workspaceMode = false): SunConfig {
     apiKeyEnv: "SUN_API_KEY",
     modelTimeoutMs: 5_000,
     modelMaxTokens: 1_000,
+    modelReasoningBudgetTokens: null,
     modelContextTokens: 32_000,
     maxToolCalls: 10,
     commandTimeoutMs: 5_000,

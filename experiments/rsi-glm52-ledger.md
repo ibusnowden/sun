@@ -1355,3 +1355,46 @@ alter the task, model request, verifier, or any resource control.
   incumbent fallback behavior. Preserve the trace hook and fixture coverage
   as a future diagnostic tool; the next candidate should target the dominant
   reasoning-at-cap path rather than parsing already-complete streamed content.
+
+## Experiment 6 — bound hidden reasoning so the answer cannot be starved (prepared)
+
+- Date: 2026-08-10
+- Hypothesis: the dominant length-limit failure is the reasoning-at-cap path,
+  not partial streamed content. GLM-5.2 spends its single combined output cap
+  on chain-of-thought and reaches `finish_reason: length` with an empty
+  answer. The llama.cpp GLM endpoint exposes a `thinking` budget
+  (`reasoning_budget_tokens`) that forcibly stops the reasoning block at a
+  token count, so the rest of `max_tokens` is forced into writing the
+  structured decision. Capping reasoning low enough to leave room for the
+  answer should stop the empty-content `LengthFinishReasonError` while keeping
+  the combined `max_tokens` (and so per-call latency) unchanged.
+- Smallest change: in `OpenAICompatibleProvider`, when new config
+  `model_reasoning_budget_tokens` is set to a number, send
+  `thinking: { type: "enabled", budget_tokens }` on each request. `0` disables
+  hidden reasoning; a positive value caps it and reserves the rest of `max_tokens`
+  for the answer. The `thinking` field is **opt-in**: when the config is unset,
+  no `thinking` field is sent at all, so an arbitrary OpenAI-compatible server
+  that does not know the field is never handed a request it might reject. The
+  official `OpenAIProvider` is untouched. No request size, model, timeout,
+  tool, or concurrency control changes.
+- Code: current branch working tree (uncommitted).
+- Local verification:
+
+  ```text
+  bun run typecheck  # pass
+  bun test tests/openai-compatible-provider.test.ts  # 10 pass, 0 fail
+  bun run check      # 354 pass, 0 fail
+  bun run build
+  git diff --check   # pass
+  ```
+
+- Promotion criterion: beat the confirmed `2/12` incumbent on all 12 fixed
+  tasks while preserving both incumbent passes, with no new empty-content
+  length failures. A score tied at 2/12 that merely removes the
+  `Could not parse response content...` exits is a latency/efficiency
+  improvement but not a promotable score.
+- Exact evaluation command:
+
+  ```bash
+  ./bench/run-baseline.sh subset sun-subset-rsi8-reasonbudget
+  ```

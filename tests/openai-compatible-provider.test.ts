@@ -5,6 +5,7 @@ import type {
 } from "../src/core/types.ts";
 import {
   OpenAICompatibleProvider,
+  resolveReasoningBudget,
   type OpenAICompatibleStreamTrace,
 } from "../src/model/openai-compatible-provider.ts";
 
@@ -19,7 +20,20 @@ type RequestBody = {
     type?: string;
     json_schema?: { name?: string };
   };
+  thinking?: { type?: string; budget_tokens?: number };
 };
+
+describe("resolveReasoningBudget", () => {
+  test("is opt-in: nothing is sent unless a budget is configured", () => {
+    expect(resolveReasoningBudget(undefined)).toBeNull();
+    expect(resolveReasoningBudget(null)).toBeNull();
+  });
+
+  test("an explicit budget is passed through, including zero to disable", () => {
+    expect(resolveReasoningBudget(700)).toBe(700);
+    expect(resolveReasoningBudget(0)).toBe(0);
+  });
+});
 
 type LengthTraceEvent =
   | { type: "request"; stream: boolean }
@@ -59,6 +73,46 @@ describe("OpenAICompatibleProvider", () => {
     expect(requests[0]?.body.response_format?.json_schema?.name).toBe(
       "sun_decision",
     );
+  });
+
+  test("omits the thinking field by default (opt-in), then sends it when configured", async () => {
+    const requestBodies: Array<RequestBody> = [];
+    const server = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        requestBodies.push((await request.json()) as RequestBody);
+        return Response.json(completion());
+      },
+    });
+    servers.push(server);
+
+    const provider = await OpenAICompatibleProvider.create({
+      model: "glm-5.2",
+      baseUrl: `${server.url}v1`,
+      apiKey: "local",
+      timeoutMs: 5_000,
+      maxTokens: 1_000,
+      contextTokens: 262_144,
+      streaming: false,
+    });
+    await provider.next(context());
+    expect(requestBodies[0]?.thinking).toBeUndefined();
+
+    const capped = await OpenAICompatibleProvider.create({
+      model: "glm-5.2",
+      baseUrl: `${server.url}v1`,
+      apiKey: "local",
+      timeoutMs: 5_000,
+      maxTokens: 1_000,
+      reasoningBudgetTokens: 300,
+      contextTokens: 262_144,
+      streaming: false,
+    });
+    await capped.next(context());
+    expect(requestBodies[1]?.thinking).toEqual({
+      type: "enabled",
+      budget_tokens: 300,
+    });
   });
 
   test("streams hidden reasoning and reports token usage", async () => {

@@ -16,6 +16,32 @@ import {
 import { instructions } from "./instructions.ts";
 import { decisionEnvelopeSchema } from "./schemas.ts";
 
+/**
+ * The output cap is a single combined budget for a reasoning model: hidden
+ * reasoning and the visible answer come out of the same `max_tokens`. GLM-5.2
+ * spends virtually all of it on chain-of-thought and reaches `finish_reason:
+ * length` with an empty answer — the reasoning-at-cap failure that dominates
+ * long tasks (12k+ reasoning characters against a 4,096-token cap, zero
+ * content). The llama.cpp GLM endpoint exposes a `thinking` reasoning budget
+ * that forcibly stops the reasoning block at a token count and forces the rest
+ * of the budget to be spent writing the answer.
+ *
+ * This is deliberately opt-in: a server that does not know the `thinking`
+ * field could reject the request, and a reasoning budget only makes sense when
+ * the operator has decided how much thinking a task deserves. So nothing is
+ * sent unless `model_reasoning_budget_tokens` is set to a number. `0` disables
+ * hidden reasoning; a positive value caps it and reserves the rest of `max_tokens`
+ * for the structured answer.
+ *
+ * Returns `null` when no budget is configured, meaning the `thinking` field is
+ * omitted entirely and the model is left to its own default behaviour.
+ */
+export function resolveReasoningBudget(
+  configured: number | null | undefined,
+): number | null {
+  return configured === undefined ? null : configured;
+}
+
 export interface OpenAICompatibleStreamTrace {
   chunkCount: number;
   streamedContent: string;
@@ -30,6 +56,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
   readonly #onStreamTrace:
     | ((trace: OpenAICompatibleStreamTrace) => void)
     | null;
+  readonly #reasoningBudget: number | null;
   readonly #instructions: string;
   #streaming: boolean;
   #signal: AbortSignal | null = null;
@@ -37,6 +64,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
   private constructor(
     readonly model: string,
     readonly maxTokens: number,
+    reasoningBudgetTokens: number | null,
     readonly contextTokens: number,
     instructions: string,
     options: {
@@ -48,6 +76,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
       onStreamTrace?: (trace: OpenAICompatibleStreamTrace) => void;
     },
   ) {
+    this.#reasoningBudget = resolveReasoningBudget(reasoningBudgetTokens);
     this.#instructions = instructions;
     this.#client = new OpenAI({
       apiKey: options.apiKey,
@@ -66,6 +95,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     apiKey: string;
     timeoutMs: number;
     maxTokens: number;
+    reasoningBudgetTokens?: number | null;
     contextTokens: number;
     streaming?: boolean;
     observer?: ProviderObserver;
@@ -74,6 +104,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     return new OpenAICompatibleProvider(
       options.model,
       options.maxTokens,
+      options.reasoningBudgetTokens ?? null,
       options.contextTokens,
       instructions(),
       options,
@@ -123,6 +154,19 @@ export class OpenAICompatibleProvider implements ModelProvider {
         decisionEnvelopeSchema,
         "sun_decision",
       ),
+      // Bound hidden reasoning so the answer always has room within the cap.
+      // Only sent when a budget was configured: this endpoint's `enabled` type
+      // is what activates the forced early exit out of thinking, but an
+      // arbitrary OpenAI-compatible server may reject an unknown `thinking`
+      // field, so the request stays unchanged unless the operator opted in.
+      ...(this.#reasoningBudget !== null
+        ? {
+            thinking: {
+              type: "enabled",
+              budget_tokens: this.#reasoningBudget,
+            },
+          }
+        : {}),
       max_tokens: this.maxTokens,
     };
 
