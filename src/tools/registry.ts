@@ -149,9 +149,10 @@ export class ToolRegistry {
           };
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
       return {
         ok: false,
-        summary: error instanceof Error ? error.message : String(error),
+        summary: `${call.tool}: ${message}`,
         output: "",
       };
     }
@@ -219,7 +220,9 @@ export class ToolRegistry {
     const matches = content.split(input.oldText).length - 1;
     if (matches !== input.expectedMatches) {
       throw new Error(
-        `Expected ${input.expectedMatches} exact match(es) in ${input.path}, found ${matches}`,
+        `Expected ${input.expectedMatches} exact match(es) in ${input.path}, found ${matches}. ` +
+          "Re-read the file and use text that actually appears in it. If the content changed since you last read it, " +
+          "read it again first.",
       );
     }
     const firstMatch = content.indexOf(input.oldText);
@@ -276,11 +279,14 @@ export class ToolRegistry {
       maxOutputBytes: this.config.maxOutputBytes,
     });
     const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
+    const ok = result.exitCode === 0 && !result.timedOut;
     return {
-      ok: result.exitCode === 0 && !result.timedOut,
+      ok,
       summary: result.timedOut
         ? `Command timed out after ${timeoutMs} ms`
-        : `Command exited with code ${result.exitCode}`,
+        : ok
+          ? `Command completed successfully`
+          : `Command exited with code ${result.exitCode}`,
       output,
       exitCode: result.exitCode,
       truncated: result.truncated,

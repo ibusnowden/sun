@@ -83,10 +83,10 @@ describe("installed CLI acceptance", () => {
     const configPath = join(temporary.path, ".agent", "config.toml");
     const generated = await readFile(configPath, "utf8");
     expect(generated).toContain('provider = "openai-compatible"');
-    expect(generated).toContain('model = "glm-5.2"');
+    expect(generated).toContain('model = "qwen3.8-27b"');
 
     const customized = generated.replace(
-      'model = "glm-5.2"',
+      'model = "qwen3.8-27b"',
       'model = "offline-test-model"',
     );
     await writeFile(configPath, customized);

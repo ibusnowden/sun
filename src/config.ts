@@ -5,7 +5,7 @@ import type { SunConfig } from "./core/types.ts";
 
 const DEFAULT_CONFIG = `# Sun configuration
 provider = "openai-compatible"
-model = "glm-5.2"
+model = "qwen3.8-27b"
 base_url = "http://127.0.0.1:4000/v1"
 api_key_env = "SUN_API_KEY"
 model_timeout_ms = 600000
@@ -80,7 +80,8 @@ export async function loadConfig(
       parseProvider(process.env.SUN_PROVIDER) ??
       parsed.provider ??
       "openai-compatible",
-    model: overrides.model ?? process.env.SUN_MODEL ?? parsed.model ?? "glm-5.2",
+    model:
+      overrides.model ?? process.env.SUN_MODEL ?? parsed.model ?? "qwen3.8-27b",
     baseUrl:
       overrides.baseUrl ??
       process.env.SUN_BASE_URL ??

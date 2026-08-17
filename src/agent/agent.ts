@@ -115,7 +115,7 @@ export class Agent {
               );
             }
             this.#incompleteCompletionRetries += 1;
-            const reason = `Completion was not accepted because it says work remains (${JSON.stringify(unfinished)}). Continue with the relevant tool, or choose blocked with a concrete reason if progress is impossible.`;
+            const reason = `Completion was not accepted: ${unfinished.lesson} Continue with the relevant tool, or choose blocked with a concrete reason if progress is impossible.`;
             await this.sink({ type: "completion_rejected", reason });
             this.#events.push({
               type: "completion_rejected",

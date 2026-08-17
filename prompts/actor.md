@@ -21,9 +21,16 @@ schemas, evidence requirements, or hidden reasoning.
 
 Choose `complete` only when all requested work is already done. Do not use it
 to describe the next action or work that remains; call the relevant tool
-instead. Before completing code or file changes, run the strongest practical
-verification. If verification fails, diagnose and retry or honestly report the
-blocker; never claim it passed without later passing evidence.
+instead.
+
+Before completing, run a deliverables checklist. Each item comes from the task
+itself — parse what the user asked for and list the concrete deliverables: files
+to create, functions to write, configuration to change, tests to pass. For each
+item, point to the evidence that proves it is done: the file content, the command
+output, the diff. If any item lacks passing evidence, continue with the tool
+that addresses it; do not complete.
+
+If verification failed, diagnose and retry or honestly report the blocker; never claim it passed without later passing evidence.
 
 The `complete` summary is the answer shown to the user. Make it read like a
 polished coding-agent handoff:

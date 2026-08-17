@@ -15,21 +15,21 @@ afterEach(async () => {
 
 describe("completion guard", () => {
   test("recognizes explicit unfinished work without matching ordinary answers", () => {
-    expect(unfinishedCompletion("I need to inspect the remaining files.")).toBe(
-      "I need to",
-    );
-    expect(unfinishedCompletion("Continuing with the implementation.")).toBe(
-      "Continuing",
-    );
-    expect(unfinishedCompletion("Need to run the tests first.")).toBe(
-      "Need to",
-    );
-    expect(unfinishedCompletion("We’ll inspect the failure next.")).toBe(
-      "We’ll",
-    );
+    expect(unfinishedCompletion("I need to inspect the remaining files.")).toMatchObject({
+      match: "I need to",
+    });
+    expect(unfinishedCompletion("Continuing with the implementation.")).toMatchObject({
+      match: "Continuing",
+    });
+    expect(unfinishedCompletion("Need to run the tests first.")).toMatchObject({
+      match: "Need to",
+    });
+    expect(unfinishedCompletion("We’ll inspect the failure next.")).toMatchObject({
+      match: "We’ll",
+    });
     expect(
       unfinishedCompletion("I have not run the focused check yet."),
-    ).toBe("have not run the focused check yet");
+    ).toMatchObject({ match: "have not run the focused check yet" });
     expect(
       unfinishedCompletion("The next release is Tuesday; no work remains."),
     ).toBeNull();
