@@ -1,0 +1,11 @@
+{
+  "defaultProvider": "qwen3.8-27b",
+  "defaultModel": "qwen3.8-27b",
+  "defaultThinkingLevel": "high",
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 32768,
+    "keepRecentTokens": 20000
+  },
+  "packages": []
+}

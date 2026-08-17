@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { decodeKeys, KeyDecoder } from "../src/tui/live.ts";
 import {
   PAGER_EMPTY,
   pagerBodyHeight,
@@ -11,8 +10,8 @@ import {
   renderPager,
   wrapPatch,
   type PagerState,
-} from "../src/tui/pager.ts";
-import { setColorEnabled, stripAnsi, visibleWidth } from "../src/tui/theme.ts";
+} from "../extensions/sun/ui/pager.ts";
+import { setColorEnabled, stripAnsi, visibleWidth } from "../extensions/sun/ui/theme.ts";
 
 setColorEnabled(true);
 
@@ -217,25 +216,5 @@ describe("pager content", () => {
     const rows = plain(wrapPatch("+\x1b[2J\x1b]0;title\x07evil", 110));
     expect(rows[0]).not.toContain("\x1b");
     expect(rows[0]).toContain("evil");
-  });
-});
-
-describe("pager keys", () => {
-  test("page up and page down decode instead of being dropped", () => {
-    expect(decodeKeys("\x1b[5~")[0]?.name).toBe("page-up");
-    expect(decodeKeys("\x1b[6~")[0]?.name).toBe("page-down");
-  });
-
-  test("a page key split across two reads decodes once, not as garbage", () => {
-    const decoder = new KeyDecoder();
-    expect(decoder.feed("\x1b[6")).toEqual([]);
-    expect(decoder.feed("~").map((key) => key.name)).toEqual(["page-down"]);
-  });
-
-  test("consecutive page keys decode in order", () => {
-    expect(decodeKeys("\x1b[6~\x1b[5~").map((key) => key.name)).toEqual([
-      "page-down",
-      "page-up",
-    ]);
   });
 });
