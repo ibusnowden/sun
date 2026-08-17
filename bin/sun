@@ -13,7 +13,13 @@
 # composer, the diff pager, the activity grid — re-expressed as a pi extension.
 set -euo pipefail
 
-SUN_ROOT="${SUN_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}"
+# Resolved through any symlinks first. This script is meant to be linked onto
+# PATH (~/.local/bin/sun), and $BASH_SOURCE is then the *link* — so a bare
+# dirname puts SUN_ROOT at ~/.local and the extension symlink below lands on a
+# path that does not exist. pi starts anyway and quietly wears its own UI,
+# which looks like Sun failing to apply rather than Sun never loading.
+SUN_SELF="$(readlink -f -- "${BASH_SOURCE[0]}")"
+SUN_ROOT="${SUN_ROOT:-$(cd -- "$(dirname -- "$SUN_SELF")/.." && pwd)}"
 export SUN_HOME="${SUN_HOME:-$HOME/.sun}"
 export PI_CODING_AGENT_DIR="$SUN_HOME/agent"
 export SUN_ROOT
@@ -39,6 +45,11 @@ mkdir -p "$PI_CODING_AGENT_DIR/extensions" "$SUN_HOME"
 # the running agent and `git status` stays meaningful. The whole directory is
 # linked rather than a single file: the extension's own relative imports have to
 # resolve inside the tree that got linked.
+if [[ ! -d "$SUN_ROOT/extensions/sun" ]]; then
+    printf 'sun: no extension at %s\n' "$SUN_ROOT/extensions/sun" >&2
+    printf '     SUN_ROOT resolved to %s — set $SUN_ROOT to the repo checkout.\n' "$SUN_ROOT" >&2
+    exit 1
+fi
 ln -sfn "$SUN_ROOT/extensions/sun" "$PI_CODING_AGENT_DIR/extensions/sun"
 
 # Seed the settings once. After that it is the user's file: overwriting a model
@@ -54,13 +65,22 @@ fi
 # serving nothing for days — which fails as a connection error on the first
 # turn, and reads like a Sun bug rather than a job that needs resubmitting.
 #
-# PI_MODELS_JSON keeps this pointed at Sun's own config. Without it the shared
-# script writes ~/.pi/agent/models.json, and launching Sun would quietly
-# rewrite the configuration of the pi you run separately.
+# Three env vars keep this inside Sun's own world:
+#
+#   PI_MODELS_JSON / PI_SETTINGS_JSON  point the writes at ~/.sun/agent. Without
+#     them the shared script writes ~/.pi/agent, and launching Sun would quietly
+#     rewrite the configuration of the pi you run separately.
+#
+#   PI_WIRE_PATCHES=0  stops it rewriting the SHARED pi-ai install under
+#     ~/.bun/install/global/node_modules. That tree is the one every product on
+#     pi runs on, and Sun has no business editing it: a UI has no opinion about
+#     how overflow is detected. Those patches belong to whoever wants them,
+#     applied deliberately, not as a side effect of opening a terminal.
 WIRE="${SUN_WIRE:-/project/inniang/inference/wire-pi-models.sh}"
 if [[ -x "$WIRE" ]]; then
     PI_MODELS_JSON="$PI_CODING_AGENT_DIR/models.json" \
     PI_SETTINGS_JSON="$PI_CODING_AGENT_DIR/settings.json" \
+    PI_WIRE_PATCHES=0 \
         "$WIRE" >/dev/null || {
         printf 'sun: no live model endpoint was found.\n' >&2
         printf '     Start one with, e.g.:\n' >&2
