@@ -11,7 +11,7 @@ import {
   startOfWeek,
   summarize,
   type UsageHistory,
-} from "../src/agent/usage.ts";
+} from "../extensions/sun/usage.ts";
 import { temporaryDirectory } from "./helpers.ts";
 
 const cleanups: Array<() => Promise<void>> = [];

@@ -3,15 +3,15 @@ import {
   clockDuration,
   isActivityMode,
   renderActivity,
-} from "../src/tui/heatmap.ts";
+} from "../extensions/sun/ui/heatmap.ts";
 import {
   emptyHistory,
   lifetimeStats,
   recordTask,
   recordUsage,
   type UsageHistory,
-} from "../src/agent/usage.ts";
-import { setColorEnabled, stripAnsi } from "../src/tui/theme.ts";
+} from "../extensions/sun/usage.ts";
+import { setColorEnabled, stripAnsi } from "../extensions/sun/ui/theme.ts";
 
 function at(year: number, month: number, day: number): Date {
   return new Date(year, month - 1, day, 12, 0, 0);

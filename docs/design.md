@@ -2,123 +2,162 @@
 
 Source references:
 
-- [Original shared conversation](https://chatgpt.com/share/6a644665-3840-83ea-926b-f14c33cd8fd4)
 - `design/codex-ui.md` — the interface, captured off a live `codex-cli 0.145.0`
+  and `0.146.0` under a pty. This is the visual source of truth.
 - `design/Screenshot 2026-07-26 at 2.00.14 PM.png` (superseded)
 - `design/Screenshot 2026-07-26 at 2.00.21 PM.png` (superseded)
+- `docs/dsh-architecture-comparison.md`
 
-## Product
+## What changed, and why
 
-Sun is a general-purpose local coding agent, not a supervised harness. It is
-installed as the global `sun` command and treats the launch directory as the
-workspace.
+Sun was a complete coding agent: a turn loop, an OpenAI-compatible provider, a
+tool registry, a Bubblewrap sandbox, a key decoder, a frame differ, an update
+checker. It is now a pi extension. pi runs the turn; Sun draws it.
 
-The architecture is intentionally one direct loop:
+The reasoning is that only one of those two halves was ever Sun's own idea.
+The loop was a loop — the same loop pi has, minus pi's sessions, compaction,
+skills, RPC mode, provider catalogue and extension API. The interface was a
+real design, recorded by reading a live Codex under a pty rather than by
+guessing, and it did not depend on the loop underneath it in any way.
 
-```text
-┌────────────┐
-│ user input │
-└─────┬──────┘
-      ▼
-┌────────────┐       ┌────────────────────────┐
-│ model      │──────▶│ read / edit / write /  │
-│ decision   │◀──────│ bash                   │
-└─────┬──────┘ result└────────────────────────┘
-      ▼
-┌────────────┐
-│ final text │
-└────────────┘
+Carrying a runtime to keep an interface meant maintaining a provider, a
+sandbox and a tool registry to keep a bullet at column 0. Dropping the runtime
+costs nothing the interface used.
+
+## The seam
+
+Every renderer Sun kept has the signature:
+
+```ts
+(view: View, width: number) => string[]
 ```
 
-Each model turn chooses exactly one tool, completes, or reports that it is
-blocked. Tool results are appended to the next model context. User steering
-typed during a run joins that same context at the next decision boundary.
+A pi `Component` is:
 
-One thing sits above that loop: a goal. `/goal` stores an objective, and when a
-turn ends with a goal active the session starts the next turn itself, carrying
-a continuation prompt instead of waiting for input. The loop does not change —
-a goal only decides what the next task is. The model reports a verdict
-(achieved, continue, blocked) on its `complete` decision, and the session, not
-the model, decides what that verdict costs: an exhausted budget stops the goal
-as `budget_limited` rather than complete, and a `blocked` claim must repeat for
-three consecutive turns. See `src/agent/goal.ts`.
+```ts
+{ render(width: number): string[]; invalidate(): void }
+```
+
+These are the same thing, which is why the port moved files rather than
+rewriting them. The whole bridge is `extensions/sun/ui/component.ts`:
+
+```ts
+export function lines(render: (width: number) => string[]): Component
+```
+
+`extensions/sun/ui/` imports nothing from pi and touches no disk. That is the
+invariant worth protecting: it keeps the layout testable without a session,
+and it means a change to pi's result shapes lands in one adapter rather than
+in six renderers.
+
+## Where each surface attaches
+
+| Surface | Hook | Note |
+| --- | --- | --- |
+| header plate | `ui.setHeader` | reads the model at render time, so `/model` is reflected |
+| status line | `ui.setFooter` | tokens summed off the session branch, not a private ledger |
+| composer | `ui.setEditorComponent` | subclasses `CustomEditor`; see below |
+| tool rows | `registerTool` + `renderShell: "self"` | re-registering a built-in **replaces** it |
+| working line | `setWorkingIndicator`, `setWorkingMessage` | frames `["•"]`, seconds ticked from a 1s interval |
+| `/diff`, `/usage` | `ui.custom` with a full-bleed overlay | the pi equivalent of the alternate screen |
+| `/help` | `registerEntryRenderer` + `appendEntry` | commands read from `pi.getCommands()`, never a second list |
+| `›` and `•` on messages | `registerMarkdownTransformer` | approximated; see below |
+
+### The composer trick
+
+pi's editor draws a rule above and below its content. Codex has no box. Rather
+than re-implement text editing — history, kill ring, bracketed paste,
+autocomplete, IME cursor placement, undo — `SunComposer` paints the rules to
+nothing and overwrites the first content line's two-column padding with `› `.
+
+Three things this got wrong first, all worth knowing:
+
+1. **Constructor options do not stick.** Installing a custom editor makes pi
+   copy its own values over both fields it cares about:
+
+   ```js
+   newEditor.borderColor = this.defaultEditor.borderColor;
+   newEditor.setPaddingX(this.defaultEditor.getPaddingX());
+   ```
+
+   and it reassigns both again on theme, bash-mode and thinking-level changes.
+   So both are re-asserted at the top of every `render()`. That is the only
+   point that survives all of it.
+
+2. **The border painter returns an SGR reset, not `""`.** The rule has to still
+   exist as a line pi can lay out; it just needs no visible width.
+
+3. **A rule is not "the empty string".** A blank line the user typed comes back
+   padded with spaces, so matching on `line === ""` cut the composer off at the
+   first blank line of a multi-line message. The test is `stripAnsi(line) === ""`.
+
+The remaining cost is pi's scroll indicator, which it writes into those rules
+when the input is taller than its window. Codex has no such affordance either.
+
+### The two approximations
+
+Everything else is reproduced. Two things are not:
+
+1. **Continuation indent on messages.** The `›` and `•` markers are added to
+   the Markdown source, because pi's user and assistant renderers are not
+   replaceable and the transformer sees Markdown rather than laid-out lines.
+   The marker lands at column 0; continuation lines sit where pi's word wrap
+   puts them rather than at column 2. A message that opens with a fenced block,
+   a heading, a list or a table gets no marker at all — prefixing those would
+   produce a broken block, which is worse than a missing marker.
+2. **`/diff` is an overlay, not the alternate screen.** From the user's side it
+   is the same — it covers the view, holds the keyboard, and gives both back on
+   `q` — but it is composited by pi rather than written to `\e[?1049h`.
+
+## Not a fork
+
+pi derives every user path from `$PI_CODING_AGENT_DIR`. `bin/sun` points it at
+`~/.sun/agent`, which is enough to make Sun a separate product with its own
+extensions, sessions, settings, models and themes. `~/.pi/agent` is never read
+or written, and upgrading pi upgrades Sun.
+
+The extension directory is symlinked in from the repo rather than copied, so
+editing the repo edits the running agent and `git status` stays meaningful.
+This is the same arrangement leanpi and strike use.
+
+## One thing written down, and why
+
+The extension enforces no policy and never starts a turn. Almost everything it
+draws is read live: the model from `ctx.model`, the token total from the session
+branch, the working tree from `git`, the command list from pi's own registry. A
+second copy of a fact is only ever a chance to disagree with the first.
+
+The exception is `/usage`'s day-by-day history, and the reason is that it is
+genuinely underivable. pi's usage log is not exposed to an extension, and a
+year-long contributions grid assembled from the current session branch would
+show exactly one column. So the split runs along that line:
+
+- the **session** view is derived, summed off the branch pi is sending, so it
+  cannot drift from the footer's total;
+- only the **daily totals** are written down, to `$PI_CODING_AGENT_DIR/usage.json`.
+
+Losing that file is a cosmetic loss rather than a correctness one, which is why
+every write is allowed to fail quietly — a token count must never take a session
+down. The per-tool table stays empty: it needs a registry counting output
+tokens, Sun no longer owns one, and an invented number is worse than a gap.
+
+An earlier pass also kept the `/goal` loop and plan-mode enforcement on pi. Both
+worked, and both are gone. Neither was underivable in the way the history is:
+they were a mode flag and an objective file that made Sun decide what happened
+next, and its `goal_report` tool had to be added to and removed from the active
+tool set to stop the model calling it on ordinary turns. That is a runtime, not
+an interface.
 
 ## Deliberately absent
 
-Sun does not have:
+Sun no longer has, and does not want:
 
+- a model provider, a tool registry, or a sandbox — pi's;
+- a goal loop, a plan mode, or any other way of deciding what happens next;
+- a token ledger of its own — the session view is summed off pi's branch;
 - planning, review, reflection, or repair model phases;
-- policy tiers or separate inspect/work/execute authority modes;
-- isolated Git worktrees;
 - persistent memory or lesson promotion;
-- per-run session artifacts;
-- a structured search tool.
-
-File discovery, text search, Git commands, and tests use `bash`.
-
-## Four tools
-
-- `read`: read a known UTF-8 file or line range;
-- `edit`: replace an exact text match in an existing file;
-- `write`: create a file or intentionally overwrite one;
-- `bash`: run an approved shell command in the selected workspace with a
-  timeout and bounded captured output.
-
-File tools stay within the launch workspace. Bash runs in a Linux Bubblewrap
-mount/PID/network namespace: the workspace is writable, system runtimes are
-read-only, unrelated home files are absent, `HOME` is a throwaway tmpfs
-directory rather than the workspace, networking is disabled, and secret-like
-environment variables are removed. Descendants are removed when the command
-ends. Every Bash call still pauses at a numbered approval card: the first
-choice allows one command, the second allows Bash for the rest of the current
-terminal session without disabling the sandbox, and the third skips while
-placing replacement text in the editor. `/approvals` switches the default
-between asking and running straight into the sandbox.
-
-Sun has no GitHub login flow and stores no Git credentials. Child processes do
-not receive common Git-host tokens, the SSH agent socket, credential helpers,
-or interactive credential prompts. Local Git continues to work; authenticated
-remote operations stay outside Sun.
-
-All model, tool, path, diff, and command text is stripped of terminal control
-sequences before display. Sun preserves only its own limited color SGR codes.
-
-## TUI contract
-
-`design/codex-ui.md` is the visual source of truth. The organising idea is one
-bullet per event at column 0 with detail indented under it, so depth is carried
-by indentation rather than by a vocabulary of markers:
-
-- `›` opens a user message and marks the selected row in a menu;
-- `•` opens every agent event — prose, command, edit, notice;
-- `└` heads a command's output; later lines align under it with plain spaces;
-- `│` continues a command that did not fit on one line;
-- a tool headline names its action and carries one parenthesised stat:
-  `Read src/config.ts (84 lines)`, `Edited src/config.ts (+21 -9)`,
-  `Ran bun test (exit 1)`;
-- edit previews are numbered rows, `41 -old` / `41 +new`, with the lines both
-  sides share trimmed away; `/diff` retains the full cumulative patch;
-- a full-width `─` rule closes each turn;
-- every modal choice is one numbered list with a title, a subtitle, and
-  `Press enter to confirm or esc to go back`;
-- a content-sized header box, a rotating composer placeholder, and one dim
-  status line of model, workspace, goal badge, and tokens;
-- no dashboard, panels, state-machine labels, or cost display.
-
-The transcript stays in normal terminal scrollback. The live region holds the
-streamed model reasoning, the working row, the composer, and the status line,
-and is the only thing redrawn when the terminal changes size.
-
-Model reasoning is shown while it arrives — a window onto the stream, tail
-only, cleared as soon as the model commits to an action. What survives into
-scrollback is the narration bullet, not the raw reasoning.
-
-Final responses lead with the result, group repository details by purpose, and
-avoid exhaustive filename dumps. Change handoffs name the important edits and
-verification without repeating raw tool output.
-
-## Model connection
-
-The default provider is `glm-5.2` at
-`http://127.0.0.1:4000/v1` using OpenAI-compatible Chat Completions and one
-JSON-schema decision format. The client context ceiling is 262,144 tokens.
+- an update checker;
+- the `publish` tool and the Bubblewrap containment it escaped. That was Sun's
+  security posture for Sun's own tool execution, and Sun no longer executes
+  anything. pi's own permission model applies.

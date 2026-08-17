@@ -1,19 +1,10 @@
-node_modules/
+node_modules
 .env
 .env.*
-!.env.example
 *.log
 coverage/
-dist/
-
-# Runtime state belongs to the repository being operated on, not Sun itself.
-.agent/state.db
-.agent/state.db-shm
-.agent/state.db-wal
-.agent/usage.json
-.agent/sessions/
-.agent/memory/pending-lessons.jsonl
-.agent/memory/profile.yaml
-.agent/memory/projects/
-.agent/memory/procedures/
 *.bun-build
+__pycache__/
+
+# Sun keeps no state of its own. pi's — sessions, settings, models — lives in
+# ~/.sun/agent, which the launcher creates. Nothing runtime lands in the repo.
