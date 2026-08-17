@@ -1,6 +1,15 @@
-import type { ToolCall, ToolName, ToolResult } from "./types.ts";
+import type {
+  TokenLedger,
+  ToolCall,
+  ToolName,
+  ToolResult,
+  ToolUsage,
+} from "./types.ts";
+import type { PeriodTotal } from "../usage.ts";
 import {
+  formatCount,
   formatDuration,
+  formatTokens,
   glyph,
   pad,
   tone,
@@ -437,6 +446,144 @@ function renderRows(rows: Array<[string, string]>, width: number): string[] {
       ),
     ];
   });
+}
+
+export function emptyLedger(): TokenLedger {
+  return {
+    calls: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+    last: null,
+    peakPromptTokens: 0,
+    contextTokens: 0,
+  };
+}
+
+/**
+ * What the session has spent. The context line reports the peak prompt rather
+ * than the running total, because the window is what a long session actually
+ * runs out of, and only the prompt counts against it.
+ */
+export interface TokenView {
+  ledger: TokenLedger;
+  /** Per-tool cost for the session, heaviest first. */
+  tools: ToolUsage[];
+  /** Cross-session totals, or null when nothing is persisted. */
+  periods: { week: PeriodTotal; month: PeriodTotal } | null;
+}
+
+export function renderTokens(view: TokenView, width: number): string[] {
+  const { ledger } = view;
+  if (ledger.calls === 0 && view.tools.length === 0) {
+    const periods = view.periods ? periodRows(view.periods) : [];
+    if (periods.length === 0) {
+      return renderNote(
+        "No model calls yet, so there is nothing to count.",
+        width,
+      );
+    }
+    return [
+      "",
+      `${BODY}${tone.heading("Tokens")}`,
+      "",
+      ...renderRows(
+        [["session", "nothing spent yet"], ...periods],
+        width,
+      ),
+      "",
+    ];
+  }
+
+  const rows: Array<[string, string]> = [];
+  if (ledger.calls > 0) {
+    rows.push([
+      "session",
+      `${formatTokens(ledger.totalTokens)} over ${formatCount(ledger.calls, "model call")}` +
+        ` · ${formatTokens(ledger.promptTokens)} in, ${formatTokens(ledger.completionTokens)} out`,
+    ]);
+  }
+
+  if (ledger.last) {
+    rows.push([
+      "last call",
+      `${formatTokens(ledger.last.totalTokens)} · ${formatTokens(ledger.last.promptTokens)} in, ${formatTokens(ledger.last.completionTokens)} out`,
+    ]);
+  }
+  if (ledger.calls > 0) {
+    rows.push([
+      "average",
+      `${formatTokens(Math.round(ledger.totalTokens / ledger.calls))} per call`,
+    ]);
+  }
+
+  if (ledger.contextTokens > 0) {
+    const share = Math.min(
+      100,
+      Math.round((ledger.peakPromptTokens / ledger.contextTokens) * 100),
+    );
+    rows.push([
+      "context",
+      `${formatTokens(ledger.peakPromptTokens)} peak prompt of ${formatTokens(ledger.contextTokens)} (${share}%)`,
+    ]);
+  }
+
+  rows.push(...periodRows(view.periods));
+
+  const lines = [
+    "",
+    `${BODY}${tone.heading("Tokens")}`,
+    "",
+    ...renderRows(rows, width),
+  ];
+
+  if (view.tools.length > 0) {
+    // Tool output is fed straight back into the next prompt, so this is where
+    // a context window actually goes.
+    lines.push(
+      "",
+      `${BODY}${tone.heading("By tool")}`,
+      "",
+      ...renderRows(
+        view.tools.map((tool): [string, string] => [
+          tool.tool,
+          describeToolUsage(tool),
+        ]),
+        width,
+      ),
+    );
+  }
+
+  lines.push("");
+  return lines;
+}
+
+function periodRows(
+  periods: { week: PeriodTotal; month: PeriodTotal } | null,
+): Array<[string, string]> {
+  if (!periods) return [];
+  const rows: Array<[string, string]> = [];
+  for (const [label, period] of [
+    ["this week", periods.week],
+    ["this month", periods.month],
+  ] as const) {
+    if (period.calls === 0) continue;
+    rows.push([
+      label,
+      `${formatTokens(period.totalTokens)} over ${formatCount(period.activeDays, "day")}` +
+        ` · ${formatCount(period.calls, "call")} since ${period.since}`,
+    ]);
+  }
+  return rows;
+}
+
+function describeToolUsage(tool: ToolUsage): string {
+  const parts = [
+    `${formatTokens(tool.outputTokens)} from ${formatCount(tool.calls, "call")}`,
+  ];
+  if (tool.failures > 0) parts.push(`${tool.failures} failed`);
+  if (tool.truncated > 0) parts.push(`${tool.truncated} truncated`);
+  return parts.join(" · ");
 }
 
 /** One row of the help screen: the command and what it does. */

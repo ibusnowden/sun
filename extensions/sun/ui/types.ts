@@ -31,3 +31,35 @@ export interface ToolResult {
   truncated?: boolean;
   metadata?: Record<string, unknown>;
 }
+
+/** What one tool has cost over a session, for the `By tool` table. */
+export interface ToolUsage {
+  tool: string;
+  calls: number;
+  failures: number;
+  /** Results that came back clipped, and so cost less than they could have. */
+  truncated: number;
+  outputTokens: number;
+}
+
+export interface ModelUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  contextTokens: number;
+}
+
+/** Session token accounting, summed off the branch pi is actually sending. */
+export interface TokenLedger {
+  /** Model calls that reported usage. */
+  calls: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  /** The most recent call, for "what did that turn cost me". */
+  last: ModelUsage | null;
+  /** Largest prompt seen, which is what actually approaches the window. */
+  peakPromptTokens: number;
+  /** Window size the model reports; 0 when nothing is known. */
+  contextTokens: number;
+}

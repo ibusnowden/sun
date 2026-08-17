@@ -61,6 +61,22 @@ export function paint(value: string, ...names: ColorName[]): string {
   return `${prefix}${value}${ESCAPE}${CODES.reset}m`;
 }
 
+/**
+ * 24-bit foreground, for the one place a named colour is not enough: the
+ * activity heatmap needs a ramp, not a palette entry. Emitted exactly as
+ * `codex-cli` emits it (`38;2;r;g;b`), and suppressed with every other colour
+ * when colour is off.
+ */
+export function paintRgb(
+  value: string,
+  [red, green, blue]: readonly [number, number, number],
+  ...names: ColorName[]
+): string {
+  if (!colorEnabled || !value) return value;
+  const attributes = names.map((name) => `${ESCAPE}${CODES[name]}m`).join("");
+  return `${attributes}${ESCAPE}38;2;${red};${green};${blue}m${value}${ESCAPE}${CODES.reset}m`;
+}
+
 /** Sun's semantic palette. Every renderer paints through these names. */
 export const tone = {
   brand: (value: string) => paint(value, "yellow", "bold"),
@@ -283,6 +299,10 @@ export function formatDuration(milliseconds: number): string {
     return `${minutes}m ${String(totalSeconds % 60).padStart(2, "0")}s`;
   }
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+}
+
+export function formatCount(value: number, singular: string): string {
+  return `${value} ${singular}${value === 1 ? "" : "s"}`;
 }
 
 export function formatTokens(tokens: number): string {

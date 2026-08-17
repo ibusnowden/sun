@@ -59,7 +59,7 @@ in six renderers.
 | composer | `ui.setEditorComponent` | subclasses `CustomEditor`; see below |
 | tool rows | `registerTool` + `renderShell: "self"` | re-registering a built-in **replaces** it |
 | working line | `setWorkingIndicator`, `setWorkingMessage` | frames `["•"]`, seconds ticked from a 1s interval |
-| `/diff` | `ui.custom` with a full-bleed overlay | the pi equivalent of the alternate screen |
+| `/diff`, `/usage` | `ui.custom` with a full-bleed overlay | the pi equivalent of the alternate screen |
 | `/help` | `registerEntryRenderer` + `appendEntry` | commands read from `pi.getCommands()`, never a second list |
 | `›` and `•` on messages | `registerMarkdownTransformer` | approximated; see below |
 
@@ -102,24 +102,33 @@ The extension directory is symlinked in from the repo rather than copied, so
 editing the repo edits the running agent and `git status` stays meaningful.
 This is the same arrangement leanpi and strike use.
 
-## No state, no policy, no turns
+## One thing written down, and why
 
-The extension holds no state that outlives a render, persists nothing, enforces
-no policy, and never starts a turn. That is a stronger constraint than "Sun is
-the UI", and it is the one that decides what belongs here.
+The extension enforces no policy and never starts a turn. Almost everything it
+draws is read live: the model from `ctx.model`, the token total from the session
+branch, the working tree from `git`, the command list from pi's own registry. A
+second copy of a fact is only ever a chance to disagree with the first.
 
-An earlier pass kept three of Sun's features on pi: the `/goal` loop, plan-mode
-enforcement, and a persisted token-activity grid. Each worked. Each also meant
-Sun held something pi did not know about — an objective file, a mode flag, a
-day-by-day ledger — and every one of those is a second copy of a fact, which is
-only ever a chance to disagree with the first. The goal loop in particular sent
-turns pi had not asked for, and its `goal_report` tool had to be added to and
-removed from the active tool set to stop the model calling it on ordinary
-turns. That is a runtime, not an interface.
+The exception is `/usage`'s day-by-day history, and the reason is that it is
+genuinely underivable. pi's usage log is not exposed to an extension, and a
+year-long contributions grid assembled from the current session branch would
+show exactly one column. So the split runs along that line:
 
-They are gone. What remains reads live: the model from `ctx.model`, the token
-total from the session branch, the working tree from `git`, the command list
-from pi's own registry.
+- the **session** view is derived, summed off the branch pi is sending, so it
+  cannot drift from the footer's total;
+- only the **daily totals** are written down, to `$PI_CODING_AGENT_DIR/usage.json`.
+
+Losing that file is a cosmetic loss rather than a correctness one, which is why
+every write is allowed to fail quietly — a token count must never take a session
+down. The per-tool table stays empty: it needs a registry counting output
+tokens, Sun no longer owns one, and an invented number is worse than a gap.
+
+An earlier pass also kept the `/goal` loop and plan-mode enforcement on pi. Both
+worked, and both are gone. Neither was underivable in the way the history is:
+they were a mode flag and an objective file that made Sun decide what happened
+next, and its `goal_report` tool had to be added to and removed from the active
+tool set to stop the model calling it on ordinary turns. That is a runtime, not
+an interface.
 
 ## Deliberately absent
 
@@ -127,7 +136,7 @@ Sun no longer has, and does not want:
 
 - a model provider, a tool registry, or a sandbox — pi's;
 - a goal loop, a plan mode, or any other way of deciding what happens next;
-- a token ledger or an activity history;
+- a token ledger of its own — the session view is summed off pi's branch;
 - planning, review, reflection, or repair model phases;
 - persistent memory or lesson promotion;
 - an update checker;

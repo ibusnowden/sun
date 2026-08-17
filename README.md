@@ -57,11 +57,12 @@ decoder and frame differ, its own goal loop and plan mode. None of that is
 here. pi does those things, and it does them better than a second
 implementation would.
 
-What is left is the part that was actually Sun. The extension **holds no state
-that outlives a render, persists nothing, enforces no policy, and never starts
-a turn.** Every value it draws — the model, the token total, the working tree —
-is read at render time from pi or from the workspace, because a second copy of
-a fact is only ever a chance to disagree with the first.
+What is left is the part that was actually Sun. The extension **enforces no
+policy and never starts a turn**, and almost everything it draws is read live —
+the model, the token total, the working tree, the command list — because a
+second copy of a fact is only ever a chance to disagree with the first. The one
+exception is `/usage`'s daily history, which no single session can reconstruct;
+see `docs/design.md`.
 
 Every renderer in `extensions/sun/ui/` is a pure `(view, width) => string[]`,
 which is exactly the shape of a pi `Component`. So the port was one adapter —
@@ -75,7 +76,7 @@ which is exactly the shape of a pi `Component`. So the port was one adapter —
 | `• Ran …` / `└ output` tool rows | `registerTool` with a built-in's name, `renderShell: "self"` |
 | `• Working (22s • esc to interrupt)` | `ui.setWorkingIndicator`, `ui.setWorkingMessage` |
 | `›` and `•` on messages | `registerMarkdownTransformer` |
-| `/diff` pager | `ui.custom` as a full-bleed capturing overlay |
+| `/diff` pager, `/usage` grid | `ui.custom` as a full-bleed capturing overlay |
 | `/help` | `registerEntryRenderer` + `appendEntry` |
 
 Re-registering a built-in tool **replaces** it, so `bash`, `read`, `write` and
@@ -86,17 +87,23 @@ either, since its transcript reaches the filesystem through `Ran`.
 
 ## Commands
 
-Everything pi offers, plus two:
+Everything pi offers, plus three:
 
 ```text
-/diff    show git diff, including untracked files
-/help    Sun's commands and the keys pi binds
+/diff                                       show git diff, including untracked files
+/usage [session|daily|weekly|cumulative]    token activity
+/help                                       Sun's commands and the keys pi binds
 ```
 
-`/diff` is the one surface that owns the screen. Raw `git diff`, hard-wrapped
-at the column rather than at a word boundary — diff bodies are code, and a word
-wrap would misalign the columns being compared. `↑↓`/`jk` to scroll,
-`pgup`/`pgdn` to page, `home`/`end` to jump, `q` to quit.
+`/usage` is a year of token activity as a contributions grid — `□` for a day
+with nothing on it, `■` at one of four intensities — with a lifetime total,
+peak day and streak above it. `←`/`→` moves between the four views. Only the
+daily totals are stored; the session view is summed off pi's own branch.
+
+`/diff` and `/usage` are the two surfaces that own the screen. `/diff` shows raw
+`git diff`, hard-wrapped at the column rather than at a word boundary — diff
+bodies are code, and a word wrap would misalign the columns being compared.
+`↑↓`/`jk` to scroll, `pgup`/`pgdn` to page, `home`/`end` to jump, `q` to quit.
 
 ## Install
 
@@ -128,10 +135,11 @@ extensions/sun/
     chrome.ts              header plate, status line
     transcript.ts          bullets, connectors, diff previews, /help
     markers.ts             the two message markers, and when not to add them
+    heatmap.ts             the activity grid
     pager.ts theme.ts types.ts
   tools.ts                 built-in tool rows
   chrome.ts composer.ts working.ts messages.ts entries.ts
-  pager-command.ts git.ts version.ts
+  pager-command.ts usage-command.ts usage.ts git.ts version.ts
 tests/                     the renderers, under `bun test`
 ```
 

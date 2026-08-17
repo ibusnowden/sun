@@ -5,6 +5,7 @@ import { installEntries, showHelp } from "./entries.ts";
 import { installMessages } from "./messages.ts";
 import { installPager } from "./pager-command.ts";
 import { installTools } from "./tools.ts";
+import { installUsage, UsageStore } from "./usage-command.ts";
 import { installWorking } from "./working.ts";
 
 /**
@@ -28,11 +29,14 @@ import { installWorking } from "./working.ts";
  */
 
 export default function sun(pi: ExtensionAPI): void {
+  const usage = new UsageStore();
+
   installEntries(pi);
   installTools(pi, process.cwd());
   installMessages(pi);
   installWorking(pi);
   installPager(pi);
+  installUsage(pi, usage);
 
   pi.registerCommand("help", {
     description: "show Sun's commands and keys",
@@ -40,6 +44,7 @@ export default function sun(pi: ExtensionAPI): void {
   });
 
   pi.on("session_start", async (_event, ctx) => {
+    await usage.load();
     // Guarded rather than assumed: the same extension loads under `-p`, RPC
     // and JSON modes, where there is no terminal to draw on at all.
     if (ctx.mode !== "tui") return;
@@ -50,5 +55,36 @@ export default function sun(pi: ExtensionAPI): void {
       (tui, theme, keybindings) => new SunComposer(tui, theme, keybindings),
     );
     ctx.ui.setTitle("sun");
+  });
+
+  /**
+   * The day-by-day history, which is the one thing `/usage` cannot derive from
+   * the session in front of it. Counted once per finalized assistant message:
+   * `message_end` can fire again for the same message when a handler replaces
+   * it, so the message object itself is the identity rather than a field on it.
+   */
+  const counted = new WeakSet<object>();
+  let turnStartedAt = 0;
+
+  pi.on("turn_start", async () => {
+    turnStartedAt = Date.now();
+  });
+
+  pi.on("message_end", async (event) => {
+    const message = event.message;
+    if (message.role !== "assistant" || counted.has(message)) return undefined;
+    counted.add(message);
+    usage.record(message);
+    return undefined;
+  });
+
+  pi.on("turn_end", async () => {
+    if (turnStartedAt > 0) usage.recordTurn(Date.now() - turnStartedAt);
+    turnStartedAt = 0;
+    await usage.flush();
+  });
+
+  pi.on("session_shutdown", async () => {
+    await usage.flush();
   });
 }
