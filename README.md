@@ -127,6 +127,7 @@ extensions/sun/
     component.ts           the one adapter: string[] → pi Component
     chrome.ts              header plate, status line
     transcript.ts          bullets, connectors, diff previews, /help
+    markers.ts             the two message markers, and when not to add them
     pager.ts theme.ts types.ts
   tools.ts                 built-in tool rows
   chrome.ts composer.ts working.ts messages.ts entries.ts
