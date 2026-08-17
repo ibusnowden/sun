@@ -1,7 +1,7 @@
 import { CustomEditor } from "@earendil-works/pi-coding-agent";
 import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
 import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
-import { glyph, tone, visibleWidth } from "./ui/theme.ts";
+import { glyph, stripAnsi, tone, visibleWidth } from "./ui/theme.ts";
 
 /**
  * The composer.
@@ -28,14 +28,19 @@ const PLACEHOLDERS = [
   "Explain this codebase",
 ];
 
+/**
+ * Continuation lines land here, under the text rather than under the caret.
+ * The `› ` is written over this same padding on the first line, which is why
+ * the two have to agree.
+ */
+const COLUMN = 2;
+
 export class SunComposer extends CustomEditor {
   #placeholder = pick();
 
   constructor(tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager) {
-    super(tui, { ...theme, borderColor: () => "" }, keybindings, {
-      // Column 2, so a continuation line lands under the text rather than
-      // under the caret. The caret itself is written over this padding.
-      paddingX: 2,
+    super(tui, { ...theme, borderColor: blank }, keybindings, {
+      paddingX: COLUMN,
     });
   }
 
@@ -47,19 +52,35 @@ export class SunComposer extends CustomEditor {
   }
 
   override render(width: number): string[] {
+    // Both re-asserted every frame, not once in the constructor. Installing a
+    // custom editor makes pi copy its own values over these
+    // (interactive-mode.js: `newEditor.borderColor = this.defaultEditor.borderColor`
+    // and `newEditor.setPaddingX(this.defaultEditor.getPaddingX())`), and it
+    // reassigns both again on theme, bash-mode and thinking-level changes.
+    // Setting them here is the only point that survives all of it.
+    //
+    // Left to pi's padding, `slice(COLUMN)` below eats two characters of the
+    // user's own text instead of the indent it was written for.
+    this.borderColor = blank;
+    if (this.getPaddingX() !== COLUMN) this.setPaddingX(COLUMN);
     const raw = super.render(width);
-    // The first line is always the top rule, now blank. The bottom rule is the
-    // blank that closes the content; anything after it is the autocomplete
-    // menu, which keeps pi's own layout because it is already the right shape.
+
+    // Layout is [top rule, ...content, bottom rule, ...autocomplete]. Both rules
+    // are now painted to nothing, so they are the lines with no visible width —
+    // which is not the same test as "is the empty string": a blank line the user
+    // typed comes back padded with spaces, and matching on that would cut the
+    // composer off mid-message.
     const body = raw.slice(1);
-    const close = body.findIndex((line) => line === "");
+    const close = body.findIndex(isRule);
     const content = close === -1 ? body : body.slice(0, close);
+    // Anything past the bottom rule is the autocomplete menu, which keeps pi's
+    // own layout because it is already the right shape.
     const trailing = close === -1 ? [] : body.slice(close + 1);
     if (content.length === 0) return raw;
 
     const first = content[0] ?? "";
     const head = this.getText()
-      ? `${tone.info(glyph.user)} ${first.slice(2)}`
+      ? `${tone.info(glyph.user)} ${first.slice(COLUMN)}`
       : this.#withPlaceholder(first, width);
 
     return [head, ...content.slice(1), ...trailing];
@@ -71,11 +92,25 @@ export class SunComposer extends CustomEditor {
    * cannot be mistaken for text that is already typed.
    */
   #withPlaceholder(first: string, width: number): string {
-    const caret = first.slice(2).replace(/\s+$/, "");
+    const caret = first.slice(COLUMN).replace(/\s+$/, "");
     const hint = tone.muted(this.#placeholder);
     const line = `${tone.info(glyph.user)} ${caret}${hint}`;
     return visibleWidth(line) <= width ? line : `${tone.info(glyph.user)} ${caret}`;
   }
+}
+
+/**
+ * The border painter that makes the box disappear. It returns an SGR reset
+ * rather than the empty string so the rule still *exists* as a line pi can lay
+ * out — it simply has no visible width, which is what `isRule` then looks for.
+ */
+function blank(): string {
+  return "\x1b[0m";
+}
+
+/** A rule is a line with no visible content at all; a blank one has spaces. */
+function isRule(line: string): boolean {
+  return stripAnsi(line) === "";
 }
 
 function pick(): string {

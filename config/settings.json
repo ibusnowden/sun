@@ -8,5 +8,6 @@
     "keepRecentTokens": 20000
   },
   "packages": [],
-  "outputPad": 0
+  "outputPad": 0,
+  "quietStartup": true
 }

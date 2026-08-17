@@ -67,14 +67,32 @@ in six renderers.
 
 pi's editor draws a rule above and below its content. Codex has no box. Rather
 than re-implement text editing — history, kill ring, bracketed paste,
-autocomplete, IME cursor placement, undo — `SunComposer` passes a
-`borderColor` that returns the empty string. The base class builds both rules
-by calling it, so `"".repeat(width)` becomes `""`, the rules render as blank
-lines, and `render()` can recognise and drop them. The first content line's
-two-column padding is then overwritten with `› `.
+autocomplete, IME cursor placement, undo — `SunComposer` paints the rules to
+nothing and overwrites the first content line's two-column padding with `› `.
 
-The cost is pi's scroll indicator, which it writes into those rules when the
-input is taller than its window. Codex has no such affordance either.
+Three things this got wrong first, all worth knowing:
+
+1. **Constructor options do not stick.** Installing a custom editor makes pi
+   copy its own values over both fields it cares about:
+
+   ```js
+   newEditor.borderColor = this.defaultEditor.borderColor;
+   newEditor.setPaddingX(this.defaultEditor.getPaddingX());
+   ```
+
+   and it reassigns both again on theme, bash-mode and thinking-level changes.
+   So both are re-asserted at the top of every `render()`. That is the only
+   point that survives all of it.
+
+2. **The border painter returns an SGR reset, not `""`.** The rule has to still
+   exist as a line pi can lay out; it just needs no visible width.
+
+3. **A rule is not "the empty string".** A blank line the user typed comes back
+   padded with spaces, so matching on `line === ""` cut the composer off at the
+   first blank line of a multi-line message. The test is `stripAnsi(line) === ""`.
+
+The remaining cost is pi's scroll indicator, which it writes into those rules
+when the input is taller than its window. Codex has no such affordance either.
 
 ### The two approximations
 
